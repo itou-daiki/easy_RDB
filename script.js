@@ -22,8 +22,27 @@ const editor=CodeMirror.fromTextArea($('sqlEditor'),{
  extraKeys:{'Ctrl-Enter':execute,'Cmd-Enter':execute,'Ctrl-Space':'autocomplete',
  'Ctrl-Up':()=>navigate(1),'Ctrl-Down':()=>navigate(-1),'Ctrl-Shift-F':format}
 });
-function message(s,error=false){$('status').textContent=s;$('status').classList.toggle('error',error);$('queryResult').replaceChildren()}
-function write(sql){editor.setValue(sql);editor.focus()}
+function message(s,error=false){
+ $('saveResult').hidden=true;
+ $('saveResult').onclick=null;
+ $('status').textContent=s;$('status').classList.toggle('error',error);$('queryResult').replaceChildren()}
+let previousQuery;
+function write(sql){
+ const current=editor.getValue();
+ if(current!==sql && current.trim()){
+   previousQuery=current;
+   $('recover').hidden=false;
+ }
+ editor.setValue(sql);
+ editor.focus();
+}
+$('recover').onclick=()=>{
+ const last=previousQuery;
+ previousQuery=undefined;
+ $('recover').hidden=true;
+ if(last!==undefined)write(last);
+};
+
 function button(parent,label,sql){
  const el=document.createElement('button');el.textContent=label;
  el.onclick=()=>{write(sql); if(innerWidth<820)$('examples').scrollIntoView({block:'start'})};
@@ -105,7 +124,19 @@ function execute(){
     saved=changedDB;cards(counts);
    }
    message(r.kind==='SELECT'?`${r.values.length}行・${r.columns.length}列`:`${r.changed}行を変更しました。表の名前を押して内容を確認できます。`);
-   if(r.columns.length)showRows(r);
+   if(r.columns.length){
+    showRows(r);
+    $('saveResult').hidden=false;
+    $('saveResult').onclick=()=>{
+     const body=['実行したSQL',sql,'', $('status').textContent,
+       JSON.stringify(r.columns),...r.values.map(row=>JSON.stringify(row)),'',
+       '条件を変えたとき、どの行が増えたり減ったりしましたか？'].join('\n');
+     const a=document.createElement('a');
+     a.href=URL.createObjectURL(new Blob([body],{type:'text/plain;charset=utf-8'}));
+     a.download='SQL実習.txt'; a.click();
+     setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+    };
+   }
    savedHistory=[{query:sql,timestamp:new Date().toLocaleString('ja-JP')},...savedHistory.filter(x=>x.query!==sql)].slice(0,30);
    historyList(true);
   };

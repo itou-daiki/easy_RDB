@@ -14,10 +14,10 @@
 <textarea id="sqlEditor" rows="5" spellcheck="false">SELECT * FROM users;</textarea>
 <div class="tools">
 <button id="run" class="primary">実行</button>
-<button id="why">文の読み方</button><button id="format">整形</button><button id="clear">入力を消す</button>
+<button id="why">文の読み方</button><button id="format">整形</button><button id="clear">入力を消す</button><button id="recover" hidden>前の入力に戻す</button>
 <span class="hint">Ctrl / ⌘ ＋ Enter で実行</span></div>
 <section id="explanation" hidden></section>
-<section id="resultArea"><h2>実行結果</h2>
+<section id="resultArea"><h2>実行結果</h2><button id="saveResult" hidden>SQLと結果を保存</button>
 <p role="status" id="status">まだ実行していません。</p>
 <div class="scroll" id="queryResult" tabindex="0" aria-label="結果の表"></div></section>
 </article>
@@ -30,7 +30,7 @@
 <button id="reset">３つの表を初期状態に戻す</button></section>
 <section><h2>実行履歴</h2><p id="saveNote"></p><div id="historyList"></div><button id="clearHistory">履歴を消す</button></section>
 </aside></main>
-<footer>SQLiteで１文ずつ実行します。表はすべて架空です。入力したSQLは外部に送信されません。</footer>
+<footer>SQLiteで１文ずつ実行します。表はすべて架空です。入力したSQLは外部に送信されません。<br>Created by Dit-Lab,(Daiki ITO)</footer>
 <script src="vendor/codemirror.js"></script><script src="vendor/sql.js"></script>
 <script src="vendor/show-hint.js"></script><script src="vendor/sql-hint.js"></script>
 <script src="vendor/closebrackets.js"></script><script src="vendor/matchbrackets.js"></script>
