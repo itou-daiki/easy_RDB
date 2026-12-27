@@ -9,28 +9,23 @@
 </head>
 <body>
     <div class="container">
-        <div class="header">
-            <h1>SQL解説</h1>
-            <p>SQLの基本的な記述方法を学びましょう</p>
-            <div class="nav-buttons">
-                <a href="index.html" class="btn btn-secondary">🏠 ホーム</a>
-            </div>
-        </div>
-
+        <header class="mast"><h1>easyRDB</h1><span>SQLの書き方</span>
+          <a href="index.html">実習へ戻る</a><a class="mark" href="https://dit-lab.jp/"><img src="dit-lab.png" alt="Dit-Lab"></a></header>
+        <p>式の例は１文ずつ開けます。SQLを確認して「実行」を押してください。データは架空のものを使いましょう。</p>
         <div class="tutorial-layout">
             <div class="tutorial-sidebar">
-                <h3>📚 目次</h3>
-                
+                <h3>目次</h3>
+
                 <div class="progress-container">
                     <div class="progress-text">
-                        <span>学習進度</span>
+                        <span>開いた項目</span>
                         <span id="progress-percentage">0%</span>
                     </div>
                     <div class="progress-bar">
                         <div class="progress-fill" id="progress-fill"></div>
                     </div>
                 </div>
-                
+
                 <ul class="tutorial-nav">
                     <li><a href="#intro" data-section="intro">SQLとは</a></li>
                     <li><a href="#select" data-section="select">SELECT文</a></li>
@@ -48,7 +43,7 @@
                 <section id="intro" class="tutorial-section active">
                     <h2>SQLとは</h2>
                     <p>SQL（Structured Query Language）は、リレーショナルデータベースを操作するための標準的な言語です。</p>
-                    
+
                     <h3>主な機能</h3>
                     <ul>
                         <li><strong>データの検索</strong>: SELECT文を使ってデータを取得</li>
@@ -59,7 +54,7 @@
 
                     <div class="code-example">
                         <h4>基本的な書式</h4>
-                        <button class="copy-btn" onclick="copyCode(this)">📋 コピー</button>
+
                         <pre><code>-- これはコメントです
 SELECT column1, column2
 FROM table_name
@@ -74,7 +69,7 @@ WHERE condition;</code></pre>
 
                     <h3>基本構文</h3>
                     <div class="code-example">
-                        <button class="copy-btn" onclick="copyCode(this)">📋 コピー</button>
+
                         <pre><code>SELECT column1, column2, ...
 FROM table_name;</code></pre>
                     </div>
@@ -92,7 +87,7 @@ SELECT name, email FROM users;</code></pre>
                     </div>
 
                     <div class="practice-box">
-                        <h4>💡 練習問題</h4>
+                        <h4>練習問題</h4>
                         <p>usersテーブルから名前と年齢を取得してください。</p>
                         <details>
                             <summary>答えを見る</summary>
@@ -137,7 +132,7 @@ SELECT * FROM users WHERE name = '田中太郎';</code></pre>
                     </div>
 
                     <div class="practice-box">
-                        <h4>💡 練習問題</h4>
+                        <h4>練習問題</h4>
                         <p>25歳より若いユーザーの名前とメールを取得してください。</p>
                         <details>
                             <summary>答えを見る</summary>
@@ -168,7 +163,7 @@ INNER JOIN orders o ON u.id = o.user_id;</code></pre>
                     </div>
 
                     <div class="practice-box">
-                        <h4>💡 練習問題</h4>
+                        <h4>練習問題</h4>
                         <p>ユーザーと注文を結合して、ユーザー名と注文日を取得してください。</p>
                         <details>
                             <summary>答えを見る</summary>
@@ -217,7 +212,7 @@ GROUP BY department;</code></pre>
                     </div>
 
                     <div class="practice-box">
-                        <h4>💡 練習問題</h4>
+                        <h4>練習問題</h4>
                         <p>ordersテーブルから商品ごとの注文件数を取得してください。</p>
                         <details>
                             <summary>答えを見る</summary>
@@ -254,12 +249,12 @@ VALUES ('新田次郎', 'nitta@example.com', 28, 'マーケティング部');</c
                     </ul>
 
                     <div class="practice-box">
-                        <h4>💡 練習問題</h4>
-                        <p>あなた自身のデータをusersテーブルに追加してください。</p>
+                        <h4>練習問題</h4>
+                        <p>架空の社員のデータをusersテーブルに追加してください。</p>
                         <details>
                             <summary>答えの例</summary>
                             <pre><code>INSERT INTO users (name, email, age, department)
-VALUES ('山田花子', 'hanako@example.com', 25, 'システム部');</code></pre>
+VALUES ('山田花子', 'hanako@example.com', 25, '開発部');</code></pre>
                         </details>
                     </div>
                 </section>
@@ -285,18 +280,18 @@ WHERE id = 1;
 
 -- 営業部の全員の部署名を変更
 UPDATE users
-SET department = '営業企画部'
+SET department = '開発部'
 WHERE department = '営業部';</code></pre>
                     </div>
 
-                    <h3>⚠️ 重要な注意点</h3>
+                    <h3>重要な注意点</h3>
                     <div class="warning-box">
                         <p><strong>WHERE句を忘れないでください！</strong></p>
                         <p>WHERE句がないと、テーブル内の全てのレコードが更新されてしまいます。</p>
                     </div>
 
                     <div class="practice-box">
-                        <h4>💡 練習問題</h4>
+                        <h4>練習問題</h4>
                         <p>ID=2のユーザーの年齢を30歳に更新してください。</p>
                         <details>
                             <summary>答えを見る</summary>
@@ -308,7 +303,7 @@ WHERE department = '営業部';</code></pre>
                 <!-- DELETE文 -->
                 <section id="delete" class="tutorial-section">
                     <h2>DELETE文 - データの削除</h2>
-                    <p>DELETE文を使用して、テーブルからデータを削除します。</p>
+                    <p>DELETEで表の行を削除します。注文のある社員は削除できません。どの注文に結び付いているか先に確認しましょう。</p>
 
                     <h3>基本構文</h3>
                     <div class="code-example">
@@ -318,14 +313,14 @@ WHERE condition;</code></pre>
 
                     <h3>使用例</h3>
                     <div class="code-example">
-                        <pre><code>-- ID=5のユーザーを削除
-DELETE FROM users WHERE id = 5;
+                        <pre><code>-- ID=5の注文を削除
+DELETE FROM orders WHERE id = 5;
 
--- 30歳未満のユーザーを全て削除
-DELETE FROM users WHERE age < 30;</code></pre>
+-- 3,000円未満の注文を削除
+DELETE FROM orders WHERE price &lt; 3000;</code></pre>
                     </div>
 
-                    <h3>⚠️ 重要な注意点</h3>
+                    <h3>重要な注意点</h3>
                     <div class="warning-box">
                         <p><strong>WHERE句を忘れないでください！</strong></p>
                         <p>WHERE句がないと、テーブル内の全てのレコードが削除されてしまいます。</p>
@@ -334,15 +329,15 @@ DELETE FROM users WHERE age < 30;</code></pre>
                     <h3>全データ削除</h3>
                     <div class="code-example">
                         <pre><code>-- テーブルの全データを削除（注意！）
-DELETE FROM users;</code></pre>
+DELETE FROM orders;</code></pre>
                     </div>
 
                     <div class="practice-box">
-                        <h4>💡 練習問題</h4>
-                        <p>人事部のユーザーを全て削除してください。</p>
+                        <h4>練習問題</h4>
+                        <p>価格が5,000円以下の注文を削除してください。</p>
                         <details>
                             <summary>答えを見る</summary>
-                            <pre><code>DELETE FROM users WHERE department = '人事部';</code></pre>
+                            <pre><code>DELETE FROM orders WHERE price &lt;= 5000;</code></pre>
                         </details>
                     </div>
                 </section>
@@ -351,7 +346,7 @@ DELETE FROM users;</code></pre>
 
         <div class="tutorial-footer">
             <div class="footer-buttons">
-                <a href="index.html" class="btn btn-primary">🚀 SQLエディタで実践する</a>
+                <a href="index.html" class="btn btn-primary">SQLエディタで実践する</a>
             </div>
         </div>
     </div>
