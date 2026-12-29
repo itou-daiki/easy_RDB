@@ -16,6 +16,7 @@ const changes={
  departments:["INSERT INTO departments (name,manager)\nVALUES ('広報部','広報部長');","UPDATE departments SET manager='山本' WHERE id=1;","DELETE FROM departments WHERE name='広報部';"]
 };
 let saved=null, running=null,timeout,revision=0;
+let tableCounts, previousChange;
 const editor=CodeMirror.fromTextArea($('sqlEditor'),{
  mode:'text/x-sql',lineNumbers:true,lineWrapping:true,autoCloseBrackets:true,matchBrackets:true,
  screenReaderLabel:'SQLを入力する',hintOptions:{tables:schema},
@@ -49,6 +50,7 @@ function button(parent,label,sql){
  parent.append(el);return el;
 }
 function cards(counts={users:20,orders:30,departments:5}){
+ tableCounts=counts;
  $('entities').replaceChildren();
  for(const [name,jp] of Object.entries(tables)){
    const el=button($('entities'),`${name}　${jp}（${counts[name]}行）`,`SELECT * FROM ${name};`);
@@ -93,7 +95,13 @@ function showRows(r){
   const row=parent.insertRow();
   for(const value of values){
    const cell=document.createElement(tag);if(tag==='th')cell.scope='col';
-   if(value===null){const nullText=document.createElement('i');nullText.textContent='NULL';cell.append(nullText)}
+   if(value===null||value===''){
+    const marker=document.createElement('span');
+    marker.className='value-marker';
+    marker.textContent=value===null?'NULL':'空文字';
+    marker.title=value===null?'値がありません':'長さが0の文字列です';
+    cell.append(marker);
+   }
    else cell.textContent=String(value);
    row.append(cell);
   }
@@ -121,9 +129,13 @@ function execute(){
    }
    if(changedDB){
     if(!confirm(`${r.kind} で${r.changed}行を変更します。練習用の表に反映しますか？`))return message('取り消しました。表は変わっていません。');
+    // Worker receives a structured clone, so the previous database stays unchanged.
+    previousChange={db:saved,counts:tableCounts,kind:r.kind,rows:r.changed};
     saved=changedDB;cards(counts);
+    $('lastChange').textContent=`直前の変更　${r.kind}（${r.changed}行）`;
+    $('changeNotice').hidden=false;
    }
-   message(r.kind==='SELECT'?`${r.values.length}行・${r.columns.length}列`:`${r.changed}行を変更しました。表の名前を押して内容を確認できます。`);
+   message(r.kind==='SELECT'?`${r.values.length}行・${r.columns.length}列${r.values.length?'':'　該当する行はありません。'}`:`${r.changed}行を変更しました。表の名前を押して内容を確認できます。`);
    if(r.columns.length){
     showRows(r);
     $('saveResult').hidden=false;
@@ -145,8 +157,19 @@ function execute(){
 }
 $('run').onclick=execute;
 $('clear').onclick=()=>write('');
+$('undoChange').onclick=()=>{
+ if(!previousChange)return;
+ const {db,counts,kind,rows}=previousChange;
+ if(!confirm(`直前の ${kind}（${rows}行）を取り消しますか？ それ以前の変更は残ります。`))return;
+ stop();revision++;
+ saved=db;cards(counts);
+ previousChange=undefined;$('changeNotice').hidden=true;
+ message(`${kind} を取り消しました。表の内容をもう一度確認してください。`);
+ $('run').focus({preventScroll:true});
+};
 $('reset').onclick=()=>{
  if(saved&&!confirm('練習用の表を初期状態に戻しますか？ 追加・変更・削除した内容は消えます。'))return;
+ previousChange=undefined;$('changeNotice').hidden=true;
  stop();revision++; saved=null;cards();message('初期状態に戻しました。社員20人、注文30件、部署５件です。');
 };
 // Quoted text and comments are left untouched.

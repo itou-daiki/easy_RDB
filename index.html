@@ -17,8 +17,10 @@
 <button id="why">文の読み方</button><button id="format">整形</button><button id="clear">入力を消す</button><button id="recover" hidden>前の入力に戻す</button>
 <span class="hint">Ctrl / ⌘ ＋ Enter で実行</span></div>
 <section id="explanation" hidden></section>
-<section id="resultArea"><h2>実行結果</h2><button id="saveResult" hidden>SQLと結果を保存</button>
+<section id="resultArea">
+<div class="result-heading"><h2>実行結果</h2><button id="saveResult" hidden>SQLと結果を保存</button></div>
 <p role="status" id="status">まだ実行していません。</p>
+<div id="changeNotice" hidden><span id="lastChange"></span><button id="undoChange">この変更を取り消す</button></div>
 <div class="scroll" id="queryResult" tabindex="0" aria-label="結果の表"></div></section>
 </article>
 <aside><section><h2>練習用の表</h2>
