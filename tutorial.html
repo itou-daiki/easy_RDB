@@ -148,10 +148,17 @@ SELECT * FROM users WHERE name = '田中太郎';</code></pre>
 
                     <h3>INNER JOIN</h3>
                     <div class="code-example">
-                        <pre><code>SELECT u.name, o.product_name, o.price
+                        <pre><code>SELECT u.id AS 社員ID, u.name, o.id AS 注文ID, o.product_name, o.price
 FROM users u
 INNER JOIN orders o ON u.id = o.user_id;</code></pre>
                     </div>
+
+                    <h3>注文は何件、注文した社員は何人？</h3>
+                    <p>同じ人の注文が2件あれば、結合した表にその人が2行出ます。人数を求めるときは、同じ社員IDを1回だけ数えます。</p>
+                    <pre><code>SELECT COUNT(*) AS 注文件数,
+       COUNT(DISTINCT u.id) AS 注文した人数
+FROM users u
+INNER JOIN orders o ON u.id = o.user_id;</code></pre>
 
                     <h3>テーブルの別名</h3>
                     <p>長いテーブル名を短縮するために別名（エイリアス）を使用できます。</p>
@@ -181,12 +188,14 @@ INNER JOIN orders o ON u.id = o.user_id;</code></pre>
 
                     <h3>主な集約関数</h3>
                     <table class="comparison-table">
-                        <tr><th>関数</th><th>説明</th><th>例</th></tr>
-                        <tr><td>COUNT()</td><td>件数を数える</td><td>COUNT(*)</td></tr>
-                        <tr><td>SUM()</td><td>合計を計算</td><td>SUM(price)</td></tr>
-                        <tr><td>AVG()</td><td>平均を計算</td><td>AVG(age)</td></tr>
-                        <tr><td>MAX()</td><td>最大値を取得</td><td>MAX(age)</td></tr>
-                        <tr><td>MIN()</td><td>最小値を取得</td><td>MIN(age)</td></tr>
+                        <tr><th>関数の例</th><th>求めるもの</th></tr>
+                        <tr><td>COUNT(*)</td><td>すべての行数</td></tr>
+                        <tr><td>COUNT(age)</td><td>年齢が NULL でない行数</td></tr>
+                        <tr><td>COUNT(DISTINCT age)</td><td>年齢の種類の数。NULL を除き、同じ年齢は1回だけ数える</td></tr>
+                        <tr><td>SUM(price)</td><td>金額の合計</td></tr>
+                        <tr><td>AVG(age)</td><td>平均年齢</td></tr>
+                        <tr><td>MAX(age)</td><td>年齢の最大値</td></tr>
+                        <tr><td>MIN(age)</td><td>年齢の最小値</td></tr>
                     </table>
 
                     <h3>GROUP BY句</h3>

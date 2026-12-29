@@ -25,6 +25,11 @@
 <div class="result-heading"><h2>実行結果</h2><button id="saveResult" hidden>SQLと結果を保存</button></div>
 <p role="status" id="status">まだ実行していません。</p>
 <p id="reason" hidden></p>
+<details id="resultCounts" hidden>
+<summary>結果の列を数える（COUNT）</summary>
+<label>表示中の結果から選ぶ列 <select id="countColumn"></select></label>
+<div id="countValues" role="status"></div>
+</details>
 <div id="comparison" hidden></div>
 <details id="previous" hidden><summary></summary><pre></pre><div class="scroll" tabindex="0" aria-label="前回の結果"></div></details>
 <div id="changeNotice" hidden><span id="lastChange"></span><button id="undoChange">この変更を取り消す</button><button id="redoChange" hidden>やり直す</button></div>

@@ -45,6 +45,11 @@ function message(s,error=false){
  $('queryResult').replaceChildren();
  $('comparison').hidden=true;
  $('reason').hidden=true;
+ $('resultCounts').hidden=true;
+ $('resultCounts').open=false;
+ $('countColumn').onchange=null;
+ $('countColumn').replaceChildren();
+ $('countValues').replaceChildren();
  showPrevious(active.previous);
  renderSource();
 }
@@ -162,6 +167,8 @@ function renderSource(trace){
  lastTrace=trace;
  const host=$('sourceRows');
  host.replaceChildren();
+ const sql=editor.getValue(),key=lessonKey(sql),join=joinedColumns(sql);
+ $('source').querySelector('summary').textContent=join||key?'元表を見る':'社員表を見る';
  if(!$('source').open)return;
  const {source,counts}=active.state;
  function preview(name,keys,columns,links){
@@ -193,8 +200,6 @@ function renderSource(trace){
    if(boundary)box.scrollTop=boundary.getBoundingClientRect().top-box.getBoundingClientRect().top-box.clientHeight/2;
   }
  }
- const key=lessonKey(editor.getValue());
- const join=['join','allOrders'].includes(key);
  if(join){
   preview('users',['id','name'],['id','name'],trace?.links);
   preview('orders',['id','user_id','product_name'],['id','user_id','商品'],trace?.orderLinks);
@@ -213,6 +218,33 @@ function placeSource(){
 mobile.addEventListener('change',placeSource);
 placeSource();
 
+function offerCounts(result,trace){
+ const select=$('countColumn'),box=$('countValues');
+ result.columns.forEach((column,i)=>select.add(new Option((i+1)+'　'+column,String(i))));
+ select.selectedIndex=trace?.personColumn??0;
+ function update(){
+  const counts=countColumn(result.values,select.selectedIndex);
+  box.replaceChildren();
+  if(!counts){
+   box.textContent='この列にバイナリデータか大きすぎる整数が含まれるため、SQLで直接数えてください。';
+   return;
+  }
+  const {total,present,distinct}=counts;
+  const column=trace?.fields?.[select.selectedIndex]||'列';
+  for(const [sql,value,meaning] of [
+   ['COUNT(*)',total,'すべての行'],
+   ['COUNT('+column+')',present,'NULL を除く'],
+   ['COUNT(DISTINCT '+column+')',distinct,'NULL と重複を除く']
+  ]){
+   const code=document.createElement('code'),number=document.createElement('strong');
+   code.textContent=sql;number.textContent=value;
+   box.append(code,number,document.createTextNode(meaning));
+  }
+ }
+ select.onchange=update;
+ update();
+ $('resultCounts').hidden=false;
+}
 function showPrevious(previous){
  const box=$('previous');
  box.hidden=!previous;box.open=false;
@@ -301,6 +333,9 @@ function execute(){
      renderSource(trace);
     }
     showRows(result,$('queryResult'),trace);
+    // One row containing COUNT results is easy to mistake for one person.
+    const counted=values.length===1&&tokens(sql).some((part,i)=>i%2===0&&/\bCOUNT\s*\(/i.test(part));
+    if(select&&!counted)offerCounts(result,trace);
     const current={sql,result,status};
     const previous=active.previous;
     const comparison=select&&previous?compare(previous,result):'';

@@ -36,12 +36,12 @@ const orderSQL='SELECT u.id AS 社員ID, u.name, o.id AS 注文ID, o.product_nam
 const orderEnd='\nFROM users AS u\nJOIN orders AS o ON u.id = o.user_id\nORDER BY o.id;';
 lessons.join={
  sql:orderSQL+' AS 商品'+orderEnd,
- prompt:'同じ社員が何回も注文しています。結果は何行になりますか？'
+ prompt:'結合すると何行になりますか？　結果に出る社員は何人ですか？'
 };
 lessons.allGroups={sql:groupSQL+'GROUP BY department\nORDER BY 人数 DESC;',prompt:'1行は社員1人ですか、それとも1つの部署ですか？'};
 lessons.allOrders={
  sql:orderSQL+', o.price'+orderEnd,
- prompt:'社員の id と注文の user_id を合わせると、何行になりますか？'
+ prompt:'社員の id と注文の user_id を合わせると、何行・何人になりますか？'
 };
 
 // Only explain known examples. Do not infer the origin of arbitrary SQL from column names.
@@ -51,14 +51,58 @@ function lessonKey(sql){
  const key=normalize(sql);
  return Object.keys(lessons).find(k=>normalize(lessons[k].sql)===key);
 }
+// Accept only direct columns from the two known tables, with both keys present.
+// Never trust an output label alone, or execute edited SQL again to build a trace.
+function joinedColumns(sql){
+ const text=sql.trim().replace(/;$/,'').replace(/\s+/g,' ');
+ const match=/^SELECT (DISTINCT )?(.+?) FROM users (?:AS )?u (?:(?:LEFT(?: OUTER)?|INNER) )?JOIN orders (?:AS )?o ON u\.id\s*=\s*o\.user_id(.*)$/i.exec(text);
+ if(!match)return null;
+ const [,distinct,columns,tail]=match;
+ if(tail&&!/^ (WHERE|ORDER BY|LIMIT) /i.test(tail))return null;
+ if(/\b(SELECT|UNION|INTERSECT|EXCEPT|GROUP|HAVING|JOIN)\b|--|\/\*/i.test(tail))return null;
+ const fields=columns.split(',').map(column=>{
+  const part=/^([uo]\.\w+)(?: (?:AS )?[\w\u3040-\u9fff]+)?$/i.exec(column.trim());
+  return part?.[1].toLowerCase();
+ });
+ if(fields.includes(undefined)||!fields.includes('u.id')||!fields.includes('o.id'))return null;
+ return {columns:fields,user:fields.indexOf('u.id'),order:fields.indexOf('o.id'),name:fields.indexOf('u.name'),
+  distinct:!!distinct,limited:/\b(WHERE|LIMIT)\b/i.test(tail)};
+}
+function traceJoin(db,rows,fields,total){
+ const links={},orderLinks={};
+ const {user,order,name}=fields;
+ for(const [i,row] of rows.entries()){
+  if(!Number.isSafeInteger(row[user])||(row[order]!==null&&!Number.isSafeInteger(row[order])))return null;
+  (links[row[user]]??=[]).push(i+1);
+  if(row[order]!==null)orderLinks[row[order]]=[i+1];
+ }
+ const label=(id,n)=>n?n+'（ID '+id+'）':'社員ID '+id;
+ let note='元表の社員'+total+'人 → 結果は'+rows.length+'行・'+Object.keys(links).length+'人（社員IDで集計）。';
+ const repeated=rows.find(row=>links[row[user]].length>1);
+ if(repeated){
+  const n=links[repeated[user]].length;
+  note+=label(repeated[user],repeated[name])+'は注文'+n+'件で'+n+'行。';
+  if(fields.distinct)note+='DISTINCT でも注文IDが違えば別の行です。';
+ }
+ const unmatched=rows.find(row=>row[order]===null);
+ if(unmatched){
+  note+=label(unmatched[user],unmatched[name])+'は注文がないため、注文IDが NULL です。';
+ }else if(!fields.limited){
+  const missing=db.exec('SELECT id, name FROM users WHERE id NOT IN (SELECT user_id FROM orders) ORDER BY id LIMIT 1')[0]?.values[0];
+  if(missing)note+=label(...missing)+'は注文がないため、結果に出ません。';
+ }
+ return {links,orderLinks,note,personColumn:user,fields:fields.columns};
+}
 function traceLesson(db,sql,result){
- const key=lessonKey(sql);
- if(!key||result.kind!=='SELECT')return null;
+ if(result.kind!=='SELECT')return null;
+ const fields=joinedColumns(sql),key=lessonKey(sql);
+ if(!fields&&(!key||key==='join'||key==='allOrders'))return null;
+ const total=db.exec('SELECT COUNT(*) FROM users')[0].values[0][0];
+ if(fields)return traceJoin(db,result.values,fields,total);
  const links={};
- let orderLinks,belowMinimum;
+ let belowMinimum;
  const link=(id,n)=>(links[id]??=[]).push(n);
  let note;
- const total=db.exec('SELECT COUNT(*) FROM users')[0].values[0][0];
  if(key==='groups'||key==='filtered'||key==='allGroups'){
   // Ask SQLite which IDs form each group, before applying HAVING.
   const filter=key==='filtered'?'WHERE age >= 25':'';
@@ -78,19 +122,13 @@ function traceLesson(db,sql,result){
    :(filter?'WHERE で25歳以上の'+count+'人に絞る':'社員'+total+'人')+' → GROUP BY で部署別に数える（'+groups+'）→ HAVING で2人以上の部署を残すと'+result.values.length+'行。';
  }else{
   result.values.forEach(([id],i)=>link(id,i+1));
-  if(key==='join'||key==='allOrders'){
-   orderLinks=Object.fromEntries(result.values.map((row,i)=>[row[2],[i+1]]));
-   const repeated=Object.keys(links).find(id=>links[id].length>1);
-   note='社員'+total+'人と注文を結合すると'+result.values.length+'行。'+(repeated?'社員ID '+repeated+' は注文が'+links[repeated].length+'件あるので'+links[repeated].length+'行に出ます。':'')+'注文のない社員は出ません。';
-  }else{
-   note={
+  note={
     above:'age > 25 は25歳を含みません。',atLeast:'age >= 25 は25歳も含みます。',
     equalNull:'NULL は値がないことを表します。= NULL は真にならないため、未入力の行も残りません。IS NULL で試しましょう。',
     isNull:'IS NULL は年齢が未入力の行を残します。0歳とは区別されます。'
-   }[key];
-  }
+  }[key];
  }
- return {links,note,orderLinks,belowMinimum};
+ return {links,note,belowMinimum};
 }
 
 // Match each occurrence once. A repeated order must not disappear into a Set.
@@ -112,4 +150,18 @@ function rowChanges(before,after){
  }
  return {added:difference(after.values,before.values),removed:difference(before.values,after.values)};
 }
-if(typeof module!=='undefined')module.exports={smallSample,lessons,traceLesson,rowChanges};
+// Count the displayed values, never re-run a SELECT (which could use random() or LIMIT).
+// Use the default binary text comparison, and keep numbers separate from strings.
+function countColumn(rows,index){
+ const seen=new Set();
+ let present=0;
+ for(const row of rows){
+  const value=row[index];
+  if(value===null)continue;
+  if(typeof value==='object'||(Number.isInteger(value)&&!Number.isSafeInteger(value)))return null;
+  present++;
+  seen.add(value);
+ }
+ return {total:rows.length,present,distinct:seen.size};
+}
+if(typeof module!=='undefined')module.exports={smallSample,lessons,traceLesson,rowChanges,countColumn};
