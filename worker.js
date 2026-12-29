@@ -1,18 +1,32 @@
 importScripts('vendor/sql-wasm.js','engine.js','sample.js','practice.js');
 const ready=initSqlJs({locateFile:file=>'vendor/'+file});
-self.onmessage=async ({data:{sql,saved,small}})=>{
+self.onmessage=async ({data:{sql,saved,small,csv,importTable}})=>{
  let db;
  try{
-   db=start(await ready,small?smallSample:sample,saved);
+   const SQL=await ready;
+   if(importTable){
+    db=startCSV(SQL,importTable);
+    postMessage({db:db.export()});
+    return;
+   }
+   db=start(SQL,small?smallSample:sample,saved);
+   const tables=csv?['data']:Object.keys(sample);
+   const before=operation(sql)==='SELECT'?null:snapshot(db,tables);
    const result=query(db,sql);
-   const counts=Object.fromEntries(Object.keys(sample).map(k=>[k,db.exec('SELECT count(*) FROM '+k)[0].values[0][0]]));
-   const trace=traceLesson(db,sql,result);
+   const trace=csv?null:traceLesson(db,sql,result);
    let state;
    if(result.changed){
-    const preview=table=>db.exec('SELECT * FROM '+table+' ORDER BY id LIMIT 30').map(({columns,values})=>
-      values.map(row=>Object.fromEntries(columns.map((key,i)=>[key,row[i]])))).flat();
-    const source={users:preview('users'),orders:preview('orders')};
-    state={counts,source,db:db.export()};
+    const after=snapshot(db,tables);
+    result.diff=describeChanges(before,after,result);
+    if(result.diff.summary){
+     const counts={},source={};
+     for(const [name,{columns,rows}] of Object.entries(after)){
+      counts[name]=rows.size;
+      source[name]=csv?{columns,values:[...rows.values()],ids:[...rows.keys()]}:
+       [...rows.values()].slice(0,30).map(row=>Object.fromEntries(columns.map((key,i)=>[key,row[i]])));
+     }
+     state={counts,source,db:db.export()};
+    }
    }
    postMessage({result,trace,state});
  }catch(e){postMessage({error:e.message})}

@@ -40,3 +40,6 @@
 | [SQLBolt の実行順序](https://sqlbolt.com/lesson/select_queries_order_of_execution)・[NULL](https://sqlbolt.com/lesson/select_queries_with_nulls) | 行にかける条件とグループにかける条件を一つずつ変える。別々の長い課題には分けず、同じ社員で試せるようにする。 |
 | [SQLite の SELECT](https://sqlite.org/lang_select.html)・[式](https://sqlite.org/lang_expr.html)・[集約関数](https://sqlite.org/lang_aggfunc.html)・[主キー](https://sqlite.org/lang_createtable.html#primkeyconst) | 結合と集計は論理的な説明順。内部の処理順とは区別する。例の中間集計にもSQLiteを使い、任意のSQLを文字列から推測して解説することは避ける。 |
 | [sql.js](https://github.com/sql-js/sql.js) | メモリ上の表を取り出して復元できるため、確認前の表と変更後の表を分離できる。共用端末に表を永続保存せず、直近10回の操作をページ内に限って保持する。 |
+| [DB Browser for SQLite のCSV読み込み](https://github.com/sqlitebrowser/sqlitebrowser/blob/master/src/ImportCsvDialog.cpp) | 取り込む前に列と値を照合する。細かなファイル設定は省き、列ごとの型と少数の例に絞る。 |
+| [RFC 4180](https://www.rfc-editor.org/rfc/rfc4180.html)・[OWASP のCSVに関する注意](https://owasp.org/www-community/attacks/CSV_Injection) | カンマ、引用符、セル内改行を保持する。型やNULLの区別はこのアプリの規則。式に見える文字を書き換えてしまうと学習用の表と一致しないため、該当時はCSV出力を止める。 |
+| [SQLite の型と比較規則](https://www.sqlite.org/datatype3.html)・[変更件数](https://sqlite.org/c3ref/changes.html) | 数値と文字の大小比較を混同しないよう、混在列での範囲指定には型の条件も入れる。直接の変更件数には外部キーの連動が含まれないので、反映前に全表の差分を確認する。 |

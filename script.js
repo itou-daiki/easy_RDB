@@ -31,7 +31,7 @@ function book(seed){
  return {seed,state:initialState(seed),undo:[],redo:[],previous:null};
 }
 const normal=book(sample),small=book(smallSample);
-let active=normal;
+let active=normal,csvBook,practiceBook=normal;
 const editor=CodeMirror.fromTextArea($('sqlEditor'),{
  mode:'text/x-sql',lineNumbers:true,lineWrapping:true,autoCloseBrackets:true,matchBrackets:true,
  screenReaderLabel:'SQLを入力する',hintOptions:{tables:schema},
@@ -39,6 +39,9 @@ const editor=CodeMirror.fromTextArea($('sqlEditor'),{
  'Ctrl-Up':()=>navigate(1),'Ctrl-Down':()=>navigate(-1),'Ctrl-Shift-F':format}
 });
 function message(s,error=false){
+ $('saveCSV').hidden=true;
+ $('saveCSV').onclick=null;
+ $('csvWarning').hidden=true;
  $('saveResult').hidden=true;
  $('saveResult').onclick=null;
  $('status').textContent=s;$('status').classList.toggle('error',error);
@@ -80,20 +83,38 @@ function button(parent,label,sql){
 function cards(){
  const {counts}=active.state;
  $('entities').replaceChildren();
+ $('relations').hidden=$('editExamples').hidden=!!active.csv;
+ if(active.csv)return csvCard();
  for(const [name,jp] of Object.entries(tables)){
    const el=button($('entities'),`${name}　${jp}（${counts[name]}行）`,`SELECT * FROM ${name};`);
-   const cols=document.createElement('small');cols.textContent=schema[name].join(' · ');el.append(cols);
+   const cols=document.createElement('small');
+   for(const key of schema[name]){
+    const span=document.createElement('span');
+    span.textContent=key+'（'+(['id','age','user_id','price'].includes(key)?'数値':key==='order_date'?'日付の文字列':'文字')+'）';
+    cols.append(span);
+   }
+   el.append(cols);
+ }
+ $('changes').replaceChildren();
+ for(const [table,list] of Object.entries(changes)){
+  $('changes').append(document.createTextNode(tables[table]));
+  const id=active.state.source.orders.find(o=>o.id===(active===small?11:3))?.id??active.state.source.orders[0]?.id;
+  list.forEach((sql,i)=>{
+   if(table==='orders'&&i>0&&id!==undefined)sql=sql.replace('id=3','id='+id);
+   const el=button($('changes'),['追加','変更','削除'][i],sql);
+   if(table==='orders'&&i>0&&id===undefined)el.disabled=true;
+  });
  }
 }
 function buildExamples(){
+ $('rowOption').hidden=true;
+ $('examples').after($('rowOption'));
  $('examples').replaceChildren();
+ $('filter').hidden=!active.csv;
+ if(active.csv)return csvExamples();
  for(const [label,sql] of Object.entries(active===small?smallExamples:examples))button($('examples'),label,sql);
 }
 buildExamples();
-for(const [table,list] of Object.entries(changes)){
- $('changes').append(document.createTextNode(tables[table]));
- list.forEach((sql,i)=>button($('changes'),['追加','変更','削除'][i],sql));
-}
 cards();
 let savedHistory=[],cursor=-1,draft='';
 try{
@@ -101,7 +122,8 @@ try{
  if(Array.isArray(data))savedHistory=data.filter(item=>typeof item?.query==='string').slice(0,30);
 }catch{$('saveNote').textContent='この端末の履歴を読み込めません。'}
 function historyList(save=false){
- if(save)try{ localStorage.setItem('queryHistory',JSON.stringify(savedHistory));$('saveNote').textContent=''; }
+ if(active.csv)$('saveNote').textContent='CSVの履歴はこのタブだけに残ります。';
+ else if(save)try{ localStorage.setItem('queryHistory',JSON.stringify(savedHistory));$('saveNote').textContent=''; }
  catch{$('saveNote').textContent='この端末の履歴を更新できません。'}
  $('historyList').replaceChildren();
  if(!savedHistory.length)$('historyList').textContent='実行した文をここから呼び出せます。';
@@ -141,7 +163,14 @@ function showRows(r,target,labels){
     marker.title=value===null?'値がありません':'長さが0の文字列です';
     cell.append(marker);
    }
-   else cell.textContent=String(value);
+   else{
+    cell.textContent=String(value);
+    if(tag==='td'&&typeof value==='string'&&(/^(null|空文字)$/i.test(value)||Number.isFinite(Number(value)))){
+     cell.className='quoted-value';
+     cell.title='文字列';
+     cell.setAttribute('aria-label','文字列 '+value);
+    }
+   }
    row.append(cell);
   }
  }
@@ -153,7 +182,7 @@ function showRows(r,target,labels){
 }
 function guide(){
  const sql=editor.getValue();
- const lesson=lessons[lessonKey(sql)];
+ const lesson=!active.csv&&lessons[lessonKey(sql)];
  $('guess').hidden=!/^\s*(?:--[^\n]*\n\s*)*SELECT\b/i.test(sql);
  $('guide').hidden=!lesson;
  if(!lesson)return;
@@ -166,9 +195,12 @@ let lastTrace;
 function renderSource(trace){
  lastTrace=trace;
  const host=$('sourceRows');
+ if(active.csv)return csvSource(host);
  host.replaceChildren();
  const sql=editor.getValue(),key=lessonKey(sql),join=joinedColumns(sql);
- $('source').querySelector('summary').textContent=join||key?'元表を見る':'社員表を見る';
+ const sqlWords=tokens(sql).map((s,i)=>i%2?' ':s).join(' ');
+ const names=[...new Set(Array.from(sqlWords.matchAll(/\b(?:FROM|JOIN|UPDATE|INTO)\s+(users|orders|departments)\b/ig),m=>m[1].toLowerCase()))];
+ $('source').querySelector('summary').textContent=!join&&!key&&names.length===1?tables[names[0]]+'表を見る':'元表を見る';
  if(!$('source').open)return;
  const {source,counts}=active.state;
  function preview(name,keys,columns,links){
@@ -178,11 +210,12 @@ function renderSource(trace){
   box.className='scroll';box.tabIndex=0;
   box.setAttribute('aria-label',tables[name]+'の元表');
   const values=source[name].map(row=>{
-   const cells=keys.map(k=>row[k]);
+   const cells=keys.map(k=>row[k]??null);
    if(links){
     let excluded='—';
     if(trace.belowMinimum)excluded=trace.belowMinimum.includes(row.id)?'人数不足':'年齢対象外';
-    cells.push(links[row.id]?.join('・')||excluded);
+    const positions=links[row.id];
+    cells.push(positions?.length===1?positions[0]:positions?.join('・')||excluded);
    }
    return cells;
   });
@@ -205,6 +238,8 @@ function renderSource(trace){
   preview('orders',['id','user_id','product_name'],['id','user_id','商品'],trace?.orderLinks);
  }else if(['above','atLeast','equalNull','isNull'].includes(key)){
   preview('users',['id','name','age'],['id','name','age'],trace?.links);
+ }else if(!key){
+  for(const name of names.length?names:['users','orders','departments'])preview(name,schema[name],schema[name]);
  }else{
   preview('users',['id','name','age','department'],['id','name','age','部署'],trace?.links);
  }
@@ -275,20 +310,33 @@ function compare(previous,result){
 function recordText({sql,status,result}){
  return [sql,'',status,JSON.stringify(result.columns),...result.values.map(row=>JSON.stringify(row))].join('\n');
 }
+function download(body,type,name){
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([body],{type:type+';charset=utf-8'}));
+ a.download=name;a.click();
+ setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+}
 function offerDownload(current,previous,comparison){
  $('saveResult').textContent=comparison?'2回分のSQLと結果を保存':'SQLと結果を保存';
  $('saveResult').hidden=false;
  $('saveResult').onclick=()=>{
-  const body=[active===small?'4人から始める表':'通常の表','実行したSQL',recordText(current)];
+  const body=[active.csv?'CSV　'+active.csv:active===small?'4人から始める表':'通常の表','実行したSQL',recordText(current)];
   if(comparison)body.push('','前回のSQLと結果',recordText(previous),'',comparison);
   body.push('','条件を変えたとき、どの行が増えたり減ったりしましたか？');
-  const a=document.createElement('a');
-  a.href=URL.createObjectURL(new Blob([body.join('\n')],{type:'text/plain;charset=utf-8'}));
-  a.download='SQL実習.txt'; a.click();
-  setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+  download(body.join('\n'),'text/plain','SQL実習.txt');
  };
+ if(current.result.kind==='SELECT'){
+  $('saveCSV').hidden=false;
+  $('saveCSV').onclick=()=>{
+   try{download(encodeCSV(current.result),'text/csv','実行結果.csv')}
+   catch(error){$('csvWarning').textContent=error.message;$('csvWarning').hidden=false}
+  };
+ }
 }
 function errorHint(error){
+ if(active.csv&&/no such (column|table)/.test(error)){
+  return '表は data、列は '+active.state.source.data.columns.join('、')+' です。　'+error;
+ }
  const tips=[
   ['no such column','列名を確認しましょう。'+Object.keys(schema).map(name=>name+'（'+schema[name].join('、')+'）').join('、')],
   ['no such table','表の名前は users、orders、departments のいずれかです。'],
@@ -320,12 +368,16 @@ function execute(){
    if(error){message(errorHint(error),true);return revealResult()}
    const {kind,changed,columns,values}=result;
    if(state){
-    if(!confirm(kind+' で'+changed+'行を変更します。練習用の表に反映しますか？'))return message('取り消しました。表は変わっていません。');
-    changeTables(state,kind+'（'+changed+'行）');
+    if(!confirm(kind+' を反映しますか？\n'+result.diff.detail)){
+     message('取り消しました。表は変わっていません。');
+     return revealResult();
+    }
+    changeTables(state,kind+'（'+result.diff.summary+'）');
    }
    const select=kind==='SELECT';
    const expected=prediction!==''?'予想 '+prediction+'行 → 実際 ':'';
-   const status=select?expected+values.length+'行・'+columns.length+'列'+(values.length?'':'　該当する行はありません。'):changed+'行を変更しました。表の名前を押して内容を確認できます。';
+   const changeStatus=state?result.diff.summary+'を変更しました。':changed?'対象の値は変更前と同じです。':'対象は0行です。条件と元表を確認してください。';
+   const status=select?expected+values.length+'行・'+columns.length+'列'+(values.length?'':'　該当する行はありません。'):changeStatus;
    message(status);
    if(columns.length){
     if(trace){
@@ -347,7 +399,7 @@ function execute(){
    historyList(true);
    revealResult();
   };
-  running.postMessage({sql,saved:active.state.db,small:active===small});
+  running.postMessage({sql,saved:active.state.db,small:active===small,csv:!!active.csv});
  }catch{fail()}
 }
 function revealResult(){
@@ -391,6 +443,13 @@ function restore(from,to,action){
 $('undoChange').onclick=()=>restore(active.undo,active.redo,'取り消し');
 $('redoChange').onclick=()=>restore(active.redo,active.undo,'やり直し');
 $('reset').onclick=()=>{
+ if(active.csv){
+  if(active.state!==active.initial){
+   if(!confirm('CSVを読み込んだときの表に戻しますか？ この操作も取り消せます。'))return;
+   changeTables(active.initial,'CSVの復元');
+  }else useTables(active.initial);
+  return message('読み込み時の'+active.state.counts.data+'行に戻しました。');
+ }
  if(active.state.db){
   if(!confirm('使用中の3つの表を初期状態に戻しますか？ この操作も取り消せます。'))return;
   changeTables(initialState(active.seed),'初期化');
@@ -401,26 +460,38 @@ $('reset').onclick=()=>{
 small.doc=new CodeMirror.Doc(lessons.above.sql,'text/x-sql');
 small.open=true;
 const intro=$('intro').textContent;
-$('switchTables').onclick=()=>{
+let practiceHistory;
+function switchBook(next){
  stop();revision++;
+ if(active.csv)active.history=savedHistory;
+ else practiceHistory=savedHistory;
+ if(!next.csv)practiceBook=next;
  active.previousQuery=previousQuery;
  active.open=$('source').open;
  active.prediction=$('prediction').value;
- const next=active===normal?small:normal;
  active.doc=editor.swapDoc(next.doc);
  active=next;
- cursor=-1;
+ savedHistory=active.csv?active.history:practiceHistory;
+ $('saveNote').textContent='';
+ historyList();
+ editor.setOption('hintOptions',{tables:active.csv?{data:active.state.source.data.columns}:schema});
  previousQuery=active.previousQuery;
  $('recover').hidden=previousQuery===undefined;
  $('prediction').value=active.prediction||'';
  $('explanation').hidden=true;
  $('source').open=active.open;
- $('switchTables').textContent=active===small?'通常の表に戻る':'4人の表で試す';
- $('intro').textContent=active===small?'社員4人から始めます。元表を見て、結果の行数を予想しましょう。通常の表と入力はそのまま残ります。':intro;
- $('dataTitle').textContent=active===small?'練習用の表（少人数）':'練習用の表';
+ $('switchTables').textContent=active.csv?'練習に戻る':active===small?'通常の表に戻る':'4人の表で試す';
+ $('resumeCSV').hidden=!csvBook||!!active.csv;
+ $('openCSV').textContent=csvBook?'別のCSVを開く':'CSVを開く';
+ $('intro').textContent=active.csv?'data　'+active.csv+'　列と条件を選ぶか、SQLを直接書けます。':
+  active===small?'社員4人から始めます。元表を見て、結果の行数を予想しましょう。通常の表と入力はそのまま残ります。':intro;
+ $('dataTitle').textContent=active.csv?'CSVの表':active===small?'練習用の表（少人数）':'練習用の表';
+ $('reset').textContent=active.csv?'読み込み時の表に戻す':'３つの表を初期状態に戻す';
  buildExamples();cards();guide();showHistoryButtons();
  message('表を切り替えました。入力したSQLを実行できます。');
-};
+}
+$('switchTables').onclick=()=>switchBook(active.csv?practiceBook:active===normal?small:normal);
+$('resumeCSV').onclick=()=>switchBook(csvBook);
 // Quoted text and comments are left untouched.
 function tokens(s){return s.split(/('(?:''|[^'])*'|"(?:""|[^"])*"|\x60[^\x60]*\x60|\[[^\]]*\]|--[^\n]*\n?|\/\*[\s\S]*?\*\/)/g)}
 function format(){

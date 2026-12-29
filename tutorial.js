@@ -1,4 +1,11 @@
 'use strict';
+if(new URLSearchParams(location.search).has('practice')){
+ document.getElementById('newPractice').hidden=true;
+ document.getElementById('returnNote').hidden=false;
+ const back=document.getElementById('returnPractice');
+ back.hidden=false;
+ back.onclick=()=>{window.close();back.textContent='元のタブに切り替えてください'};
+}
 const links=[...document.querySelectorAll('.tutorial-nav a')];
 let seen=new Set();
 try {

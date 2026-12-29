@@ -5,13 +5,33 @@
 <link rel="stylesheet" href="vendor/codemirror.css"><link rel="stylesheet" href="vendor/show-hint.css">
 <link rel="stylesheet" href="style.css">
 </head><body>
-<header class="mast"><h1>easyRDB</h1><span>SQL実習</span><a href="tutorial.html" target="_blank" rel="noopener">SQLの書き方 ↗</a><a class="mark" href="https://dit-lab.jp/"><img src="dit-lab.png" alt="Dit-Lab"></a></header>
+<header class="mast"><h1>easyRDB</h1><span>SQL実習</span><a href="tutorial.html?practice" target="_blank" rel="noopener">SQLの書き方 ↗</a><a class="mark" href="https://dit-lab.jp/"><img src="dit-lab.png" alt="Dit-Lab"></a></header>
 <main class="layout">
 <article>
 <div class="result-heading"><h2><label for="sqlEditor">SQLを入力する</label></h2>
-<button id="switchTables">4人の表で試す</button></div>
+<div class="actions"><button id="switchTables">4人の表で試す</button><button id="resumeCSV" hidden>CSVに戻る</button><button id="openCSV">CSVを開く</button></div></div>
+<dialog id="csvDialog" aria-labelledby="csvTitle">
+<h2 id="csvTitle">CSVの列を確認する</h2>
+<p>架空のデータを使いましょう。UTF-8、1行目は列名、最大1,000行・24列・1 MiB。ファイルは送信されません。</p>
+<input type="file" id="csvFile" accept=".csv,text/csv" aria-label="CSVファイル">
+<div id="csvPreview"></div>
+<p id="csvError" hidden role="alert" class="error"></p>
+<div class="actions"><button id="loadCSV" class="primary" hidden>この表で試す</button><button id="cancelCSV">キャンセル</button></div>
+</dialog>
 <p id="intro">まず「実行」で社員の表を見てから、「条件で絞る」で25歳より上と25歳以上を比べましょう。</p>
 <div id="examples" class="tools" aria-label="SQLの例"></div>
+<label id="rowOption" hidden><input type="checkbox" id="includeRow">元の行番号も表示</label>
+<form id="filter" hidden>
+<select id="field" aria-label="CSVの列"></select>
+<select id="operator" aria-label="比較や集計の方法">
+<option value="=">と等しい =</option><option value=">">より大きい &gt;</option><option value=">=">以上 ≥</option>
+<option value="<">より小さい &lt;</option><option value="<=">以下 ≤</option><option value="contains">を含む</option>
+<option value="null">が NULL</option><option value="empty">が空文字</option>
+<option value="desc">の降順</option><option value="group">ごとの件数</option>
+</select>
+<input id="criterion" aria-label="比較する値" required placeholder="値">
+<button id="makeSQL">SQLにする</button>
+</form>
 <div id="mobileSource"></div>
 <div id="guide" hidden><span id="prompt"></span><button id="variant" hidden></button></div>
 <textarea id="sqlEditor" rows="5" spellcheck="false">SELECT * FROM users;</textarea>
@@ -22,7 +42,8 @@
 <span class="hint">Ctrl / ⌘ ＋ Enter で実行</span></div>
 <section id="explanation" hidden></section>
 <section id="resultArea">
-<div class="result-heading"><h2>実行結果</h2><button id="saveResult" hidden>SQLと結果を保存</button></div>
+<div class="result-heading"><h2>実行結果</h2><div class="actions"><button id="saveResult" hidden>SQLと結果を保存</button><button id="saveCSV" hidden>今回をCSV保存</button></div></div>
+<p id="csvWarning" role="alert" hidden class="error"></p>
 <p role="status" id="status">まだ実行していません。</p>
 <p id="reason" hidden></p>
 <details id="resultCounts" hidden>
@@ -39,9 +60,9 @@
 <section><h2 id="dataTitle">練習用の表</h2>
 <p>表の名前を押すと、全行を表示するSQLが入ります。変更はこのページを開いている間だけ残ります。</p>
 <div id="entities"></div>
-<details open><summary>表のつながり</summary>
+<details id="relations" open><summary>表のつながり</summary>
 <div class="relation"><b>departments</b> <code>name</code><div>１つの部署に複数の社員</div><b>users</b> <code>department</code> ／ <code>id</code><div>１人の社員に複数の注文</div><b>orders</b> <code>user_id</code></div></details>
-<details><summary>行の追加・変更・削除</summary><p>まず対象の行を SELECT で確かめます。実行後の確認画面で変更件数を確認してください。</p><div id="changes"></div></details>
+<details id="editExamples"><summary>行の追加・変更・削除</summary><p>まず対象の行を SELECT で確かめます。実行後に変更前後の値を確認できます。</p><div id="changes"></div></details>
 <button id="reset">３つの表を初期状態に戻す</button></section>
 <section><h2>実行履歴</h2><p id="saveNote"></p><div id="historyList"></div><button id="clearHistory">履歴を消す</button></section>
 </aside></main>
@@ -49,5 +70,5 @@
 <script src="vendor/codemirror.js"></script><script src="vendor/sql.js"></script>
 <script src="vendor/show-hint.js"></script><script src="vendor/sql-hint.js"></script>
 <script src="vendor/closebrackets.js"></script><script src="vendor/matchbrackets.js"></script>
-<script src="sample.js"></script><script src="practice.js"></script>
-<script src="script.js"></script></body></html>
+<script src="sample.js"></script><script src="practice.js"></script><script src="csv.js"></script>
+<script src="script.js"></script><script src="csv-ui.js"></script></body></html>

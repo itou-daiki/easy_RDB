@@ -39,6 +39,7 @@ button.primary{background:var(--blue);color:white;border-color:var(--blue);paddi
 #queryResult tbody tr:nth-child(even){background:var(--paper)}
 #queryResult tbody tr:hover{background:#e4f1ff}
 .value-marker{display:inline-block;font:600 14px/1.45 ui-monospace,monospace;color:#4b5767;background:#eef1f5;border:1px dashed #748495;padding:1px 5px}
+.quoted-value::before,.quoted-value::after{content:'"';color:#735029;font-weight:bold}
 table{border-collapse:separate;border-spacing:0;min-width:100%;font-size:14px;font-variant-numeric:tabular-nums}
 th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--border);white-space:pre}
 th{position:sticky;top:0;background:#eaf2fa}
@@ -127,4 +128,38 @@ details{margin:14px 0}
  #queryResult table:has(th[scope=row]) :is(td,th){padding-inline:5px}
  #sourceRows td:last-child{font-size:13px}
  .result-heading button{padding-inline:7px}
+}
+
+.actions,#filter:not([hidden]){display:flex;align-items:center;gap:6px;flex-wrap:wrap;max-width:100%}
+#returnPractice{margin-left:auto}
+#entities small{display:flex;gap:1px 8px;flex-wrap:wrap;overflow-wrap:anywhere}
+#entities small span{max-width:100%}
+dialog{color:var(--ink);border:1px solid #9fb7cc;border-radius:6px;width:min(720px,96%);padding:clamp(12px,3vw,24px)}
+dialog::backdrop{background:#14264062}
+#csvPreview .scroll{max-height:40vh;margin-bottom:10px}
+#csvPreview select{display:block;margin-top:4px}
+#csvPreview thead th{z-index:1}
+#csvPreview tbody th{position:static;white-space:normal;background:var(--paper)}
+#csvPreview td{white-space:pre-wrap;overflow-wrap:anywhere}
+#rowOption{font-size:14px;color:var(--ink);cursor:pointer;padding:6px}
+#includeRow{vertical-align:middle;width:17px;height:17px;margin-right:6px}
+#csvFile{max-width:100%;margin-bottom:14px}
+#csvFile,#filter select,#filter input,#csvPreview select{font:inherit;font-size:16px}
+#filter{margin-bottom:10px}
+#filter input,#filter select,#csvPreview select{padding:6px;border:1px solid #879eb4;background:white;color:var(--ink);border-radius:4px;max-width:100%}
+#criterion{width:8em}
+#field{min-width:5em}
+#filter>*{flex-grow:1}
+#csvError{margin-block:8px}
+@media(max-width:480px){
+ #csvPreview :is(td,th){font-size:13px;padding:4px}
+ #csvPreview :is(td,th):nth-child(n+4){display:none}
+ #csvPreview table{table-layout:fixed;width:100%}
+ #csvPreview th:first-child{width:118px}
+ #csvPreview select{font-size:14px}
+ #csvPreview .scroll{max-height:42vh}
+ .actions button{font-size:13px;padding:7px 6px}
+ #filter input,#filter select{font-size:16px;min-width:0}
+ #field,#operator{width:45%}
+ #queryResult table:not(:has(th[scope=row])) :is(td,th){padding-inline:6px}
 }
