@@ -68,3 +68,47 @@ details{margin:14px 0}
 .tutorial-nav{display:flex;flex-wrap:wrap;font-size:14px}.tools button{padding:8px}
 .tutorial-sidebar h3{margin-top:0}
 }
+
+/* 元表と結果で同じ行番号を使う。番号はSQLの列に含めない。 */
+#source{margin:0 0 16px}
+#source summary{padding:6px 0;font-size:16px}
+#sourceRows p{margin:4px 0;font:600 14px/1.6 ui-monospace,monospace}
+#sourceRows .scroll{max-height:42vh;margin-bottom:10px}
+#sourceRows table{width:100%}
+#sourceRows th,#sourceRows td{padding:5px 6px}
+#sourceRows td{white-space:pre-wrap;overflow-wrap:anywhere}
+#sourceRows td:first-child{white-space:pre}
+#sourceRows tbody tr.boundary td:nth-child(3){background:#fff0cf;color:#773c09;font-weight:700}
+#sourceRows .matched{background:#e6f5ee}
+#sourceRows .matched td:last-child,#queryResult th[scope=row]{font-weight:700;color:#126047;background:#e6f5ee}
+#queryResult th[scope=row]{position:static;width:3em}
+#sourceRows tr:not(.matched) td:last-child{color:var(--muted)}
+#guide:not([hidden]){display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;font-size:15px}
+#variant{padding:6px 10px}
+#guess{font-size:15px;white-space:nowrap}
+#prediction{width:4.4em;font:inherit;line-height:1.45;padding:6px;border:1px solid #879eb4;border-radius:4px;text-align:center}
+#prediction::placeholder{color:var(--muted)}
+#previous{margin:8px 0}
+#previous pre{white-space:pre-wrap;background:var(--paper);padding:8px;margin:6px 0}
+#comparison{border-left:4px solid #126047;background:#edf8f3;padding:6px 12px;white-space:pre-line;font-size:15px}
+#reason{color:var(--ink)}
+#resultArea{margin-top:12px;padding-top:12px}
+#resultArea p{margin-bottom:6px}
+#status:not(.error){color:#123e67;font-weight:600}
+.CodeMirror,.CodeMirror-scroll{min-height:108px}
+#queryResult thead th{z-index:1}
+#queryResult table:has(th[scope=row]) :is(td,th){padding-block:6px}
+@media(max-width:820px){
+ #sourceRows th,#sourceRows td{padding:4px}
+ #source{margin-bottom:8px}
+ #sourceRows .scroll{max-height:32vh}
+ #guide{line-height:1.55}
+ #switchTables{padding:7px 8px}
+ .layout{margin-top:16px}
+ #queryResult th[scope=row]{width:2em}
+}
+@media(max-width:420px){
+ #queryResult table:has(th[scope=row]) :is(td,th){padding-inline:5px}
+ #sourceRows td:last-child{font-size:13px}
+ .result-heading button{padding-inline:7px}
+}

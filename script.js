@@ -4,19 +4,34 @@ const schema={users:['id','name','email','age','department'],orders:['id','user_
 const tables={users:'社員',orders:'注文',departments:'部署'};
 const examples={
  '全員を表示':'SELECT * FROM users;',
- '条件で絞る':'SELECT name, age\nFROM users\nWHERE age > 25;',
+ '条件で絞る':lessons.above.sql,
  '列を選ぶ':'SELECT name, email FROM users;',
  '並べ替える':'SELECT name, age FROM users\nORDER BY age DESC, id LIMIT 5;',
- '部署ごとに集計':'SELECT department, COUNT(*) AS 人数\nFROM users\nGROUP BY department\nORDER BY 人数 DESC;',
- '注文と結合':'SELECT u.name, o.product_name, o.price\nFROM users AS u\nJOIN orders AS o ON u.id = o.user_id;'
+ '部署ごとに集計':lessons.allGroups.sql,
+ '注文と結合':lessons.allOrders.sql
+};
+const smallExamples={
+ '条件で絞る':lessons.above.sql,
+ 'NULLを探す':lessons.equalNull.sql,
+ '注文と結合':lessons.join.sql,
+ '部署ごとに集計':lessons.groups.sql,
+ 'IDの重複':lessons.duplicate.sql
 };
 const changes={
  users:["INSERT INTO users (name,email,age,department)\nVALUES ('新入社員','new@example.com',26,'開発部');","UPDATE users SET email='test@example.com' WHERE id=1;","DELETE FROM users WHERE name='新入社員';"],
  orders:["INSERT INTO orders (user_id,product_name,price,order_date)\nVALUES (1,'ノート',300,'2026-04-01');","UPDATE orders SET price=9000 WHERE id=3;","DELETE FROM orders WHERE id=3;"],
  departments:["INSERT INTO departments (name,manager)\nVALUES ('広報部','広報部長');","UPDATE departments SET manager='山本' WHERE id=1;","DELETE FROM departments WHERE name='広報部';"]
 };
-let saved=null, running=null,timeout,revision=0;
-let tableCounts, previousChange;
+let running=null,timeout,revision=0;
+function initialState(seed){
+ const counts=Object.fromEntries(Object.entries(seed).map(([k,rows])=>[k,rows.length]));
+ return {db:null,counts,source:seed};
+}
+function book(seed){
+ return {seed,state:initialState(seed),undo:[],redo:[],previous:null};
+}
+const normal=book(sample),small=book(smallSample);
+let active=normal;
 const editor=CodeMirror.fromTextArea($('sqlEditor'),{
  mode:'text/x-sql',lineNumbers:true,lineWrapping:true,autoCloseBrackets:true,matchBrackets:true,
  screenReaderLabel:'SQLを入力する',hintOptions:{tables:schema},
@@ -26,11 +41,19 @@ const editor=CodeMirror.fromTextArea($('sqlEditor'),{
 function message(s,error=false){
  $('saveResult').hidden=true;
  $('saveResult').onclick=null;
- $('status').textContent=s;$('status').classList.toggle('error',error);$('queryResult').replaceChildren()}
+ $('status').textContent=s;$('status').classList.toggle('error',error);
+ $('queryResult').replaceChildren();
+ $('comparison').hidden=true;
+ $('reason').hidden=true;
+ showPrevious(active.previous);
+ renderSource();
+}
 let previousQuery;
 function write(sql){
  const current=editor.getValue();
- if(current!==sql && current.trim()){
+ if(current===sql)return editor.focus();
+ $('prediction').value='';
+ if(current.trim()){
    previousQuery=current;
    $('recover').hidden=false;
  }
@@ -49,15 +72,19 @@ function button(parent,label,sql){
  el.onclick=()=>{write(sql); if(innerWidth<820)$('examples').scrollIntoView({block:'start'})};
  parent.append(el);return el;
 }
-function cards(counts={users:20,orders:30,departments:5}){
- tableCounts=counts;
+function cards(){
+ const {counts}=active.state;
  $('entities').replaceChildren();
  for(const [name,jp] of Object.entries(tables)){
    const el=button($('entities'),`${name}　${jp}（${counts[name]}行）`,`SELECT * FROM ${name};`);
    const cols=document.createElement('small');cols.textContent=schema[name].join(' · ');el.append(cols);
  }
 }
-for(const [label,sql] of Object.entries(examples))button($('examples'),label,sql);
+function buildExamples(){
+ $('examples').replaceChildren();
+ for(const [label,sql] of Object.entries(active===small?smallExamples:examples))button($('examples'),label,sql);
+}
+buildExamples();
 for(const [table,list] of Object.entries(changes)){
  $('changes').append(document.createTextNode(tables[table]));
  list.forEach((sql,i)=>button($('changes'),['追加','変更','削除'][i],sql));
@@ -87,12 +114,19 @@ function stop(){
  clearTimeout(timeout);running?.terminate();running=null;$('run').disabled=false;
 }
 editor.on('change',()=>{
- revision++; stop();$('explanation').hidden=true;message('入力を変更しました。実行すると結果が表示されます。');
+ revision++; stop();$('explanation').hidden=true;
+ guide();
+ message('入力を変更しました。実行すると結果が表示されます。');
 });
-function showRows(r){
+function showRows(r,target,labels){
  const t=document.createElement('table');
- function addRow(parent,values,tag){
+ function addRow(parent,values,tag,label){
   const row=parent.insertRow();
+  if(label!==undefined){
+   const th=document.createElement('th');
+   th.scope=tag==='th'?'col':'row';th.textContent=label;
+   row.append(th);
+  }
   for(const value of values){
    const cell=document.createElement(tag);if(tag==='th')cell.scope='col';
    if(value===null||value===''){
@@ -106,71 +140,251 @@ function showRows(r){
    row.append(cell);
   }
  }
- addRow(t.createTHead(),r.columns,'th');
- const body=t.createTBody();for(const row of r.values)addRow(body,row,'td');
- $('queryResult').append(t);
+ addRow(t.createTHead(),r.columns,'th',labels?'行':undefined);
+ const body=t.createTBody();
+ r.values.forEach((row,i)=>addRow(body,row,'td',labels?i+1:undefined));
+ target.append(t);
+ return t;
+}
+function guide(){
+ const sql=editor.getValue();
+ const lesson=lessons[lessonKey(sql)];
+ $('guess').hidden=!/^\s*(?:--[^\n]*\n\s*)*SELECT\b/i.test(sql);
+ $('guide').hidden=!lesson;
+ if(!lesson)return;
+ $('prompt').textContent=lesson.prompt;
+ $('variant').hidden=!lesson.next;
+ $('variant').textContent=lesson.action||'';
+ $('variant').onclick=()=>write(lessons[lesson.next].sql);
+}
+let lastTrace;
+function renderSource(trace){
+ lastTrace=trace;
+ const host=$('sourceRows');
+ host.replaceChildren();
+ if(!$('source').open)return;
+ const {source,counts}=active.state;
+ function preview(name,keys,columns,links){
+  const title=document.createElement('p');
+  title.textContent=tables[name]+' '+name+'（'+counts[name]+'行'+(counts[name]>30?'のうち先頭30行':'')+'）';
+  const box=document.createElement('div');
+  box.className='scroll';box.tabIndex=0;
+  box.setAttribute('aria-label',tables[name]+'の元表');
+  const values=source[name].map(row=>{
+   const cells=keys.map(k=>row[k]);
+   if(links){
+    let excluded='—';
+    if(trace.belowMinimum)excluded=trace.belowMinimum.includes(row.id)?'人数不足':'年齢対象外';
+    cells.push(links[row.id]?.join('・')||excluded);
+   }
+   return cells;
+  });
+  if(links)columns.push('結果の行');
+  const t=showRows({columns,values},box);
+  if(links)source[name].forEach((row,i)=>{
+   if(links[row.id])t.tBodies[0].rows[i].className='matched';
+  });
+  host.append(title,box);
+  if(name==='users'&&['above','atLeast'].includes(key)){
+   source.users.forEach((row,i)=>{
+    if(row.age===25)t.tBodies[0].rows[i].classList.add('boundary');
+   });
+   const boundary=t.querySelector('.boundary');
+   if(boundary)box.scrollTop=boundary.getBoundingClientRect().top-box.getBoundingClientRect().top-box.clientHeight/2;
+  }
+ }
+ const key=lessonKey(editor.getValue());
+ const join=['join','allOrders'].includes(key);
+ if(join){
+  preview('users',['id','name'],['id','name'],trace?.links);
+  preview('orders',['id','user_id','product_name'],['id','user_id','商品'],trace?.orderLinks);
+ }else if(['above','atLeast','equalNull','isNull'].includes(key)){
+  preview('users',['id','name','age'],['id','name','age'],trace?.links);
+ }else{
+  preview('users',['id','name','age','department'],['id','name','age','部署'],trace?.links);
+ }
+}
+$('source').ontoggle=()=>renderSource(lastTrace);
+const mobile=matchMedia('(max-width:820px)');
+function placeSource(){
+ $(mobile.matches?'mobileSource':'desktopSource').append($('source'));
+ renderSource(lastTrace);
+}
+mobile.addEventListener('change',placeSource);
+placeSource();
+
+function showPrevious(previous){
+ const box=$('previous');
+ box.hidden=!previous;box.open=false;
+ const table=box.querySelector('div');
+ table.replaceChildren();
+ box.querySelector('pre').textContent=previous?.sql||'';
+ box.querySelector('summary').textContent=previous?'前回のSQLと結果（'+previous.result.values.length+'行）':'';
+ box.ontoggle=()=>{
+  if(previous&&box.open&&!table.childElementCount)showRows(previous.result,table);
+ };
+}
+function compare(previous,result){
+ const changes=rowChanges(previous.result,result);
+ if(!changes)return '';
+ const lines=['前回 '+previous.result.values.length+'行 → 今回 '+result.values.length+'行'];
+ for(const [label,rows] of [['加わった行',changes.added],['外れた行',changes.removed]]){
+  if(!rows.length)continue;
+  const first=rows.slice(0,3).map(row=>row.map((v,i)=>{
+   const value=typeof v==='string'?JSON.stringify(v):v===null?'NULL':String(v);
+   return result.columns[i]+' '+value;
+  }).join(' ／ '));
+  lines.push(label+'（'+rows.length+'行） '+first.join('、')+(rows.length>3?' ほか':''));
+ }
+ if(lines.length===1)lines.push('行の内容と個数は同じです。');
+ $('comparison').textContent=lines.join('\n');$('comparison').hidden=false;
+ return lines.join('\n');
+}
+function recordText({sql,status,result}){
+ return [sql,'',status,JSON.stringify(result.columns),...result.values.map(row=>JSON.stringify(row))].join('\n');
+}
+function offerDownload(current,previous,comparison){
+ $('saveResult').textContent=comparison?'2回分のSQLと結果を保存':'SQLと結果を保存';
+ $('saveResult').hidden=false;
+ $('saveResult').onclick=()=>{
+  const body=[active===small?'4人から始める表':'通常の表','実行したSQL',recordText(current)];
+  if(comparison)body.push('','前回のSQLと結果',recordText(previous),'',comparison);
+  body.push('','条件を変えたとき、どの行が増えたり減ったりしましたか？');
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([body.join('\n')],{type:'text/plain;charset=utf-8'}));
+  a.download='SQL実習.txt'; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+ };
+}
+function errorHint(error){
+ const tips=[
+  ['no such column','列名を確認しましょう。'+Object.keys(schema).map(name=>name+'（'+schema[name].join('、')+'）').join('、')],
+  ['no such table','表の名前は users、orders、departments のいずれかです。'],
+  ['FOREIGN KEY','対応する部署や社員がないか、ほかの表から参照中の行です。表のつながりを確認してください。'],
+  ['UNIQUE constraint failed: departments.name','同じ部署名があります。別の名前を指定してください。'],
+  ['UNIQUE','同じ表にその id がすでにあります。追加するときは id と対応する値を両方省くと、自動で番号が付きます。'],
+  ['misuse of aggregate','集計後の条件は WHERE から GROUP BY の後の HAVING に移しましょう。'],
+  ['incomplete input','文の続きが必要です。条件の右側の値や閉じかっこを確認しましょう。'],
+  ['syntax error','キーワード、カンマ、引用符の位置を確認してください。'],
+  ['ambiguous','同じ名前の列があります。u.id のように表の別名を付けてください。']
+ ].find(([k])=>error.includes(k));
+ return (tips?tips[1]+'　':'')+error;
 }
 function execute(){
  const sql=editor.getValue().trim();
  if(!sql)return message('SQLを入力してください。',true);
  if(running)return;
+ const prediction=$('guess').hidden?'':$('prediction').value;
+ if(!$('guess').hidden&&!$('prediction').reportValidity())return;
  $('run').disabled=true;message('表を確認しています…');
- const rev=revision;
- const fail=()=>{if(rev===revision){stop();message('実行できませんでした。通信状況とSQLの条件を確認して、もう一度実行してください。',true)}};
+ const rev=++revision;
+ const fail=()=>{if(rev===revision){stop();message('実行できませんでした。通信状況とSQLの条件を確認して、もう一度実行してください。',true);revealResult()}};
  try{
   running=new Worker('worker.js');running.onerror=fail;
   timeout=setTimeout(fail,12000);
-  running.onmessage=({data:{error,result:r,counts,changedDB}})=>{
+  running.onmessage=({data:{error,result,trace,state}})=>{
    if(rev!==revision)return;
    stop();
-   if(error){
-    const tips=[['no such column','列名を練習用の表で確かめてください。'],['no such table','表の名前を確かめてください。'],['FOREIGN KEY','対応する部署や社員がないか、ほかの表から参照中の行です。表のつながりを確認してください。'],['UNIQUE','同じ番号や部署名がすでに使われています。'],['syntax error','キーワード、カンマ、引用符の位置を確認してください。'],['ambiguous','同じ名前の列があります。users.id のように表の名前を付けてください。']].find(([k])=>error.includes(k));
-    return message((tips?tips[1]+'　':'')+error,true);
+   if(error){message(errorHint(error),true);return revealResult()}
+   const {kind,changed,columns,values}=result;
+   if(state){
+    if(!confirm(kind+' で'+changed+'行を変更します。練習用の表に反映しますか？'))return message('取り消しました。表は変わっていません。');
+    changeTables(state,kind+'（'+changed+'行）');
    }
-   if(changedDB){
-    if(!confirm(`${r.kind} で${r.changed}行を変更します。練習用の表に反映しますか？`))return message('取り消しました。表は変わっていません。');
-    // Worker receives a structured clone, so the previous database stays unchanged.
-    previousChange={db:saved,counts:tableCounts,kind:r.kind,rows:r.changed};
-    saved=changedDB;cards(counts);
-    $('lastChange').textContent=`直前の変更　${r.kind}（${r.changed}行）`;
-    $('changeNotice').hidden=false;
-   }
-   message(r.kind==='SELECT'?`${r.values.length}行・${r.columns.length}列${r.values.length?'':'　該当する行はありません。'}`:`${r.changed}行を変更しました。表の名前を押して内容を確認できます。`);
-   if(r.columns.length){
-    showRows(r);
-    $('saveResult').hidden=false;
-    $('saveResult').onclick=()=>{
-     const body=['実行したSQL',sql,'', $('status').textContent,
-       JSON.stringify(r.columns),...r.values.map(row=>JSON.stringify(row)),'',
-       '条件を変えたとき、どの行が増えたり減ったりしましたか？'].join('\n');
-     const a=document.createElement('a');
-     a.href=URL.createObjectURL(new Blob([body],{type:'text/plain;charset=utf-8'}));
-     a.download='SQL実習.txt'; a.click();
-     setTimeout(()=>URL.revokeObjectURL(a.href),3000);
-    };
+   const select=kind==='SELECT';
+   const expected=prediction!==''?'予想 '+prediction+'行 → 実際 ':'';
+   const status=select?expected+values.length+'行・'+columns.length+'列'+(values.length?'':'　該当する行はありません。'):changed+'行を変更しました。表の名前を押して内容を確認できます。';
+   message(status);
+   if(columns.length){
+    if(trace){
+     $('reason').textContent=trace.note;$('reason').hidden=false;
+     renderSource(trace);
+    }
+    showRows(result,$('queryResult'),trace);
+    const current={sql,result,status};
+    const previous=active.previous;
+    const comparison=select&&previous?compare(previous,result):'';
+    offerDownload(current,previous,comparison);
+    if(select)active.previous=current;
+    $('prediction').value='';
    }
    savedHistory=[{query:sql,timestamp:new Date().toLocaleString('ja-JP')},...savedHistory.filter(x=>x.query!==sql)].slice(0,30);
    historyList(true);
+   revealResult();
   };
-  running.postMessage({sql,saved});
+  running.postMessage({sql,saved:active.state.db,small:active===small});
  }catch{fail()}
+}
+function revealResult(){
+ // Keep the editor in reach when a long query pushes the result below the fold.
+ const top=$('status').getBoundingClientRect().top;
+ const limit=Math.max(100,innerHeight-265);
+ if(top>limit)window.scrollBy(0,top-limit);
 }
 $('run').onclick=execute;
 $('clear').onclick=()=>write('');
-$('undoChange').onclick=()=>{
- if(!previousChange)return;
- const {db,counts,kind,rows}=previousChange;
- if(!confirm(`直前の ${kind}（${rows}行）を取り消しますか？ それ以前の変更は残ります。`))return;
+function showHistoryButtons(){
+ const back=active.undo.at(-1),forward=active.redo.at(-1);
+ $('changeNotice').hidden=!back&&!forward;
+ $('lastChange').textContent=back?'直前の変更　'+back.label:'表の変更を取り消しました。';
+ $('undoChange').hidden=!back;
+ $('redoChange').hidden=!forward;
+ $('redoChange').textContent=forward?forward.label+'をやり直す':'';
+}
+function useTables(state){
  stop();revision++;
- saved=db;cards(counts);
- previousChange=undefined;$('changeNotice').hidden=true;
- message(`${kind} を取り消しました。表の内容をもう一度確認してください。`);
+ active.state=state;
+ active.previous=null;
+ $('prediction').value='';
+ cards();showHistoryButtons();
+}
+function changeTables(state,label){
+ active.undo.push({state:active.state,label});
+ if(active.undo.length>10)active.undo.shift();
+ active.redo=[];
+ useTables(state);
+}
+function restore(from,to,action){
+ const item=from.at(-1);
+ if(!item||!confirm(item.label+'を'+action+'ますか？'))return;
+ from.pop();
+ to.push({state:active.state,label:item.label});
+ useTables(item.state);
+ message(item.label+'を'+action+'ました。元表で確認できます。');
  $('run').focus({preventScroll:true});
-};
+}
+$('undoChange').onclick=()=>restore(active.undo,active.redo,'取り消し');
+$('redoChange').onclick=()=>restore(active.redo,active.undo,'やり直し');
 $('reset').onclick=()=>{
- if(saved&&!confirm('練習用の表を初期状態に戻しますか？ 追加・変更・削除した内容は消えます。'))return;
- previousChange=undefined;$('changeNotice').hidden=true;
- stop();revision++; saved=null;cards();message('初期状態に戻しました。社員20人、注文30件、部署５件です。');
+ if(active.state.db){
+  if(!confirm('使用中の3つの表を初期状態に戻しますか？ この操作も取り消せます。'))return;
+  changeTables(initialState(active.seed),'初期化');
+ }else useTables(active.state);
+ const n=active.state.counts;
+ message('初期状態に戻しました。社員'+n.users+'人、注文'+n.orders+'件、部署'+n.departments+'件です。');
+};
+small.doc=new CodeMirror.Doc(lessons.above.sql,'text/x-sql');
+small.open=true;
+const intro=$('intro').textContent;
+$('switchTables').onclick=()=>{
+ stop();revision++;
+ active.previousQuery=previousQuery;
+ active.open=$('source').open;
+ active.prediction=$('prediction').value;
+ const next=active===normal?small:normal;
+ active.doc=editor.swapDoc(next.doc);
+ active=next;
+ cursor=-1;
+ previousQuery=active.previousQuery;
+ $('recover').hidden=previousQuery===undefined;
+ $('prediction').value=active.prediction||'';
+ $('explanation').hidden=true;
+ $('source').open=active.open;
+ $('switchTables').textContent=active===small?'通常の表に戻る':'4人の表で試す';
+ $('intro').textContent=active===small?'社員4人から始めます。元表を見て、結果の行数を予想しましょう。通常の表と入力はそのまま残ります。':intro;
+ $('dataTitle').textContent=active===small?'練習用の表（少人数）':'練習用の表';
+ buildExamples();cards();guide();showHistoryButtons();
+ message('表を切り替えました。入力したSQLを実行できます。');
 };
 // Quoted text and comments are left untouched.
 function tokens(s){return s.split(/('(?:''|[^'])*'|"(?:""|[^"])*"|\x60[^\x60]*\x60|\[[^\]]*\]|--[^\n]*\n?|\/\*[\s\S]*?\*\/)/g)}

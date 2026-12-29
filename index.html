@@ -8,11 +8,15 @@
 <header class="mast"><h1>easyRDB</h1><span>SQL実習</span><a href="tutorial.html" target="_blank" rel="noopener">SQLの書き方 ↗</a><a class="mark" href="https://dit-lab.jp/"><img src="dit-lab.png" alt="Dit-Lab"></a></header>
 <main class="layout">
 <article>
-<h2><label for="sqlEditor">SQLを入力する</label></h2>
-<p>最初はそのまま実行して、社員の表を見てみましょう。次に「条件で絞る」を選び、行数の変化を確かめます。</p>
+<div class="result-heading"><h2><label for="sqlEditor">SQLを入力する</label></h2>
+<button id="switchTables">4人の表で試す</button></div>
+<p id="intro">まず「実行」で社員の表を見てから、「条件で絞る」で25歳より上と25歳以上を比べましょう。</p>
 <div id="examples" class="tools" aria-label="SQLの例"></div>
+<div id="mobileSource"></div>
+<div id="guide" hidden><span id="prompt"></span><button id="variant" hidden></button></div>
 <textarea id="sqlEditor" rows="5" spellcheck="false">SELECT * FROM users;</textarea>
 <div class="tools">
+<label id="guess">予想 <input id="prediction" type="number" min="0" max="1000" inputmode="numeric" placeholder="任意" aria-label="予想する結果の行数（任意）"> 行</label>
 <button id="run" class="primary">実行</button>
 <button id="why">文の読み方</button><button id="format">整形</button><button id="clear">入力を消す</button><button id="recover" hidden>前の入力に戻す</button>
 <span class="hint">Ctrl / ⌘ ＋ Enter で実行</span></div>
@@ -20,10 +24,14 @@
 <section id="resultArea">
 <div class="result-heading"><h2>実行結果</h2><button id="saveResult" hidden>SQLと結果を保存</button></div>
 <p role="status" id="status">まだ実行していません。</p>
-<div id="changeNotice" hidden><span id="lastChange"></span><button id="undoChange">この変更を取り消す</button></div>
+<p id="reason" hidden></p>
+<div id="comparison" hidden></div>
+<details id="previous" hidden><summary></summary><pre></pre><div class="scroll" tabindex="0" aria-label="前回の結果"></div></details>
+<div id="changeNotice" hidden><span id="lastChange"></span><button id="undoChange">この変更を取り消す</button><button id="redoChange" hidden>やり直す</button></div>
 <div class="scroll" id="queryResult" tabindex="0" aria-label="結果の表"></div></section>
 </article>
-<aside><section><h2>練習用の表</h2>
+<aside><div id="desktopSource"><details id="source"><summary>元表を見る</summary><div id="sourceRows"></div></details></div>
+<section><h2 id="dataTitle">練習用の表</h2>
 <p>表の名前を押すと、全行を表示するSQLが入ります。変更はこのページを開いている間だけ残ります。</p>
 <div id="entities"></div>
 <details open><summary>表のつながり</summary>
@@ -36,4 +44,5 @@
 <script src="vendor/codemirror.js"></script><script src="vendor/sql.js"></script>
 <script src="vendor/show-hint.js"></script><script src="vendor/sql-hint.js"></script>
 <script src="vendor/closebrackets.js"></script><script src="vendor/matchbrackets.js"></script>
+<script src="sample.js"></script><script src="practice.js"></script>
 <script src="script.js"></script></body></html>
