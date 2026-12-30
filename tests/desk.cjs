@@ -82,10 +82,17 @@ for(const engine of [chromium,webkit]){
   const csv='予約番号,'+header+',メモ,分類\n001,12,,8\n002,7,"",6\n003,21,"0",2';
   await el('csvFile').setInputFiles({name:'図書.csv',mimeType:'text/csv',buffer:Buffer.from(csv)});
   await el('loadCSV').click();
+  const allRows=el('examples').getByRole('button',{name:'全行を表示'});
+  await allRows.waitFor();
+  assert.equal(await allRows.getAttribute('aria-pressed'),'true');
   await p.locator('#sourceRows th button').filter({hasText:header}).click();
+  assert.equal(await allRows.getAttribute('aria-pressed'),'false');
+  await allRows.click();
+  assert.equal(await allRows.getAttribute('aria-pressed'),'true');
   assert.equal(await el('field').inputValue(),header);
   await el('operator').selectOption('>=');
   await el('criterion').fill('12');await el('makeSQL').click();await run();
+  assert.equal(await allRows.getAttribute('aria-pressed'),'false');
   assert.equal(await p.locator('#queryResult tbody tr').count(),2);
   assert.equal(await el('status').innerText(),'2行・4列');
   assert.equal(await el('queryResult').evaluate(e=>e.scrollWidth-e.clientWidth),0);

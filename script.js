@@ -64,6 +64,7 @@ function write(sql){
  if(active.pendingFilter){
   active.pendingFilter=false;
   $('makeSQL').classList.remove('pending');
+  guide();
   message('SQLを確認して実行してください。');
  }
  const current=editor.getValue();
@@ -204,10 +205,10 @@ function showRows(r,target,labels){
 }
 function guide(){
  const sql=editor.getValue();
- const exampleList=active===small?smallExamples:examples;
+ const exampleList=active.csv?{'全行を表示':csvAllSQL()}:active===small?smallExamples:examples;
  for(const el of $('examples').querySelectorAll('button')){
   const example=exampleList[el.textContent];
-  const selected=example===sql||(!active.csv&&el.textContent==='条件で絞る'&&lessonKey(sql)==='atLeast');
+  const selected=!active.pendingFilter&&(example===sql||(!active.csv&&el.textContent==='条件で絞る'&&lessonKey(sql)==='atLeast'));
   el.setAttribute('aria-pressed',selected);
  }
  const lesson=!active.csv&&lessons[lessonKey(sql)];

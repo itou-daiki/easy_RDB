@@ -11,11 +11,14 @@ function csvCard(){
  el.setAttribute('aria-pressed','true');
  $('schemaList').append(list);
 }
+function csvAllSQL(){
+ return active.includeRow?'SELECT rowid AS 元行, * FROM data;':'SELECT * FROM data;';
+}
 function csvExamples(){
  const table=active.state.source.data;
  const all=document.createElement('button');
  all.textContent='全行を表示';
- all.onclick=()=>write(active.includeRow?'SELECT rowid AS 元行, * FROM data;':'SELECT * FROM data;');
+ all.onclick=()=>write(csvAllSQL());
  $('examples').append(all,$('rowOption'));
  $('includeRow').checked=!!active.includeRow;
  const field=$('field');
@@ -85,6 +88,7 @@ function filterOptions(){
 }
 function filterChanged(){
  revision++;stop();active.pendingFilter=true;
+ guide();
  $('makeSQL').classList.add('pending');
  message('CSVの条件が未反映です。「SQLにする」で反映してください。');
 }

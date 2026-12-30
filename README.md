@@ -5,6 +5,7 @@
 - １回に SELECT、INSERT、UPDATE、DELETE のどれか１文を実行する。表示上限は1,000行、実行時間の上限は12秒。
 - 変更前後を照合し、表ごとの差分件数と先頭2件の例を確認してから反映する。部署名の変更は社員表にも反映される。注文が残っている社員は削除できない。初期化を含め直近10回まで取り消し・やり直しができる。取り消した後で別の変更を確定すると、やり直しの履歴は消える。
 - 練習用の表のSQL実行履歴はブラウザのローカルストレージに30件まで残る。共用端末では授業後に「履歴を消す」を押す。CSVの表とそのSQL履歴はタブ内のメモリだけに置く。
+- 右上の月と太陽で実習と解説の配色を切り替える。初回は端末の設定に従い、選んだ配色はブラウザに保存する（`dit-lab-theme`）。保存が制限されている場合も、開いている画面では切り替えられる。
 
 ## 授業での使い方
 
@@ -49,3 +50,5 @@
 `python3 -m http.server 18972 --bind 127.0.0.1` を起動し、Playwright と Chromium が利用できる環境で `node tests/browser.cjs` を実行する。ファイルを直接開くと Web Worker と WebAssembly の読み込みが制限される。
 
 続いて `node tests/student-flow.cjs`、`node tests/classroom.cjs`、`node tests/counts.cjs`、`node tests/workflow.cjs`、`node tests/desk.cjs` を順に実行する。後ろの4つは Chromium と WebKit で元表・比較・保存・復元、別の小表での集計、CSVの読み直し、行の対応と解説からの復帰を検証する。Chromium だけで試す場合は `ENGINE=chromium` を指定する。別のポートを使うときは `TEST_URL` と `LESSON_URL` に末尾が / のURLを指定する。
+
+`node tests/theme.cjs` で実習と解説の共通ヘッダー・フッター、配色の復元、タブ間の同期、保存できない場合の動作を確認する。

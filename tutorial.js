@@ -1,10 +1,11 @@
 'use strict';
 if(new URLSearchParams(location.search).has('practice')){
- document.getElementById('newPractice').hidden=true;
+ for(const link of document.querySelectorAll('#newPractice, .tutorial-footer a'))link.hidden=true;
  document.getElementById('returnNote').hidden=false;
- const back=document.getElementById('returnPractice');
- back.hidden=false;
- back.onclick=()=>{window.close();back.textContent='元のタブに切り替えてください'};
+ for(const back of document.querySelectorAll('#returnPractice, .tutorial-footer button')){
+  back.hidden=false;
+  back.onclick=()=>{window.close();back.textContent='元のタブに切り替えてください'};
+ }
 }
 const links=[...document.querySelectorAll('.tutorial-nav a')];
 let seen=new Set();

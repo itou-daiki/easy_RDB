@@ -2,16 +2,27 @@
 <html lang="ja">
 <head>
     <meta charset="UTF-8">
+    <script src="dit-theme.js"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>SQL解説 - easyRDB</title>
-    <!-- Custom CSS -->
     <link rel="stylesheet" href="dit-foundation.css">
-<link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="dit-chrome.css">
 </head>
 <body>
     <div class="container">
-        <header class="mast"><svg class="brand" aria-hidden="true" viewBox="0 0 44 42" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><rect x="2" y="3" width="25" height="23" rx="2"/><path d="M2 10h25M2 18h13M10 10v16"/><rect x="17" y="16" width="25" height="23" rx="2" fill="white"/><path d="M17 23h25M17 31h25M25 23v16"/><path stroke-width="4" d="M4 6.5h21M19 19.5h21"/></svg><h1>easyRDB</h1><span>SQLの書き方</span>
-          <a id="newPractice" href="index.html">実習を始める</a><button hidden id="returnPractice">元の実習へ戻る</button><a class="mark" href="https://dit-lab.jp/"><img src="dit-lab.png" alt="Dit-Lab"></a></header>
+        <header class="mast">
+          <a data-dit-logo href="https://dit-lab.jp/" target="_blank" rel="noopener noreferrer"><img src="dit-lab.svg" alt="Dit-Lab."></a>
+          <div class="identity">
+            <h1>easyRDB</h1>
+            <a data-dit-credit="header" href="https://dit-lab.jp/profile/" target="_blank" rel="noopener noreferrer">Created by Dit-Lab,(Daiki ITO)</a>
+          </div>
+          <div class="mast-links">
+            <span>SQLの書き方</span>
+            <a id="newPractice" href="index.html">実習を始める</a><button hidden id="returnPractice">元の実習へ戻る</button>
+          </div>
+          <button type="button" data-dit-theme-toggle aria-label="ダークモード" aria-pressed="false"></button>
+        </header>
         <p class="tutorial-note">例は別タブで、初期状態の通常の表で試せます。<span id="returnNote" hidden>作業中の表とSQLは元のタブに残ります。</span></p>
         <div class="tutorial-layout">
             <div class="tutorial-sidebar">
@@ -356,12 +367,13 @@ DELETE FROM orders;</code></pre>
 
         <div class="tutorial-footer">
             <div class="footer-buttons">
-                <a href="index.html" class="btn btn-primary">SQLエディタで実践する</a>
+                <a href="index.html" class="btn">実習を始める</a>
+                <button hidden type="button">元の実習へ戻る</button>
             </div>
         </div>
     </div>
 
+    <footer><a data-dit-credit="footer" href="https://dit-lab.jp/profile/" target="_blank" rel="noopener noreferrer">Created by Dit-Lab,(Daiki ITO)</a></footer>
     <script src="tutorial.js"></script>
-<footer style="padding:12px 6px;text-align:center;font-size:12px;line-height:1.5">Created by Dit-Lab,(Daiki ITO)</footer>
 </body>
 </html>
