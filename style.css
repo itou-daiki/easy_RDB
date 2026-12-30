@@ -122,7 +122,14 @@ article:has(#resultArea.has-table) #guide:has(#variant[hidden]){display:none}
 #countValues strong{color:var(--match);text-align:right;font-variant-numeric:tabular-nums}
 #countValues:not(:has(strong)){display:block}
 #previous pre{white-space:pre-wrap;background:var(--paper);padding:8px;margin:6px 0}
+#previous th[scope=row]{white-space:nowrap;padding-inline:4px}
 #comparison{border-left:4px solid var(--match);background:var(--mint);padding:6px 12px;white-space:pre-line;font-size:14px;margin:8px 0;max-height:9em;overflow:auto}
+#comparison button{background:transparent;border:0;padding:3px 6px;min-height:32px;text-decoration:underline;text-underline-offset:3px}
+#comparison button:hover{background:var(--dit-paper)}
+#status button{margin-left:4px}
+#resultArea tr.difference:not(.linked)>*{background:var(--mint);font-weight:700}
+#resultArea tr.difference:not(.linked)>:first-child{box-shadow:inset 4px 0 var(--match)}
+#previous tr.difference:focus{outline:2px solid var(--blue);outline-offset:-2px}
 #schemaList small{display:flex;gap:2px 8px;flex-wrap:wrap;overflow-wrap:anywhere;font-size:14px;color:var(--muted);margin-bottom:8px}
 #schemaList b{color:var(--ink)}
 #historyList{color:var(--muted);font-size:14px;max-height:230px;overflow:auto;margin-bottom:8px}
@@ -205,6 +212,7 @@ dialog#review .actions{gap:12px}
  #guide #variant{margin-left:auto}
  #resultArea{padding-top:12px}
  #queryResult table{font-size:15px}
+ #comparison button+span{display:block}
  #queryResult tbody th[scope=row],#queryResult thead th:first-child{min-width:2em}
  #queryResult :is(td,th){padding:6px}
  :is(#sourceRows,#queryResult) [data-positions]{min-height:32px;font-size:14px;padding:4px}

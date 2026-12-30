@@ -1,7 +1,7 @@
 const {test, before} = require('node:test');
 const assert = require('node:assert/strict');
 const {start, query} = require('../engine.js');
-const {smallSample, lessons, traceLesson, rowChanges, countColumn} = require('../practice.js');
+const {smallSample, lessons, traceLesson, rowChanges, countColumn, comparisonBase, uniqueRowNumber} = require('../practice.js');
 let SQL;
 before(async()=>{ SQL=await require('sql.js')(); });
 
@@ -48,6 +48,26 @@ test('同じ列の行を値と個数で比較し、並び替えやNULLを誤認�
  assert.deepEqual(rowChanges(a,b),{added:[['0'],['']],removed:[[null],[0]]});
  assert.deepEqual(rowChanges(a,{...a,values:a.values.slice().reverse()}),{added:[],removed:[]});
  assert.equal(rowChanges(a,{...b,columns:['別の列']}),null);
+});
+
+test('同じ文・同じ結果の再実行だけ比較の基準を維持する',()=>{
+ const run=(sql,values,columns=['値'])=>({sql,result:{columns,values}});
+ const base=run('A',[[1]]),last=run('B',[[1],[null],[0]]);
+ const book={previous:last,baseline:base};
+ assert.equal(comparisonBase({},last),undefined);
+ assert.equal(comparisonBase({previous:last},last),undefined);
+ assert.equal(comparisonBase(book,run('B',[[1],[null],[0]])),base);
+ assert.equal(comparisonBase(book,run('C',last.result.values)),last);
+ for(const next of [run('B',[[1],[0],[null]]),run('B',[[1],[null],['0']]),run('B',[[1],[Infinity],[0]]),run('B',[[1]]),run('B',last.result.values,['別名'])]){
+  assert.equal(comparisonBase(book,next),last);
+ }
+});
+
+test('差分の行番号は一意に対応する場合だけ付ける。NULL、文字、空文字を区別する',()=>{
+ const rows=[[25],[null],['NULL'],[25],[''],[0],['0']];
+ assert.equal(uniqueRowNumber(rows,[25]),null);
+ assert.equal(uniqueRowNumber(rows,[26]),null);
+ for(const n of [2,3,5,6,7])assert.equal(uniqueRowNumber(rows,rows[n-1]),n);
 });
 
 test('通常の表でも部署の集計順と注文の行番号を実際の結果に合わせる', t=>{

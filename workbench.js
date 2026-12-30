@@ -130,6 +130,59 @@ function bindResult(t){
   rowButton(row.cells[0],[i+1],'結果 '+(i+1)+' 行目の元表を確認');
  }
 }
+// Reveal a difference inside the table without moving the page away from the SQL.
+function markDifference(box,number){
+ const row=box.querySelector('tbody').rows[number-1];
+ row.classList.add('difference');
+ const bounds=box.getBoundingClientRect(),top=bounds.top+box.querySelector('thead').offsetHeight;
+ const rect=row.getBoundingClientRect();
+ if(rect.top<top||rect.bottom>Math.min(innerHeight,bounds.bottom)){
+  box.scrollTop+=rect.top-top-rect.height;
+ }
+ return row;
+}
+function visitResult(number){
+ const row=markDifference($('queryResult'),number);
+ const button=row.querySelector('[data-positions]');
+ if(button&&!button.dataset.origin)highlightRows(button);
+ const source=button&&$('sourceRows').querySelector('tr.linked button[data-positions]');
+ const target=source||button||row;
+ if(target===row)row.tabIndex=-1;
+ target.focus({preventScroll:true});
+ if(source&&mobile.matches)source.closest('.scroll').scrollIntoView({block:'nearest'});
+ else target.scrollIntoView({block:'nearest'});
+}
+function visitPrevious(result,number){
+ $('previous').open=true;
+ const box=$('previous').querySelector('.scroll');
+ if(!box.childElementCount)showRows(result,box,true);
+ const row=markDifference(box,number);
+ row.tabIndex=-1;
+ row.focus({preventScroll:true});
+ row.scrollIntoView({block:'center'});
+}
+function offerOperatorFix(error){
+ const sign=/near "([<>])": syntax error/.exec(error)?.[1];
+ if(!sign)return;
+ // Keep offsets into the original document. Never change literals or comments.
+ const sql=editor.getValue();
+ const code=tokens(sql).map((part,i)=>i%2?' '.repeat(part.length):part).join('');
+ const matches=[...code.matchAll(/=[<>]/g)];
+ if(matches.length!==1||matches[0][0]!=='='+sign)return;
+ const start=matches[0].index;
+ if(/[<>=!]/.test(code[start-1])||/[<>=]/.test(code[start+2]))return;
+ if(!/\b(WHERE|HAVING|ON)\b/i.test(code.slice(0,start)))return;
+ const fix=document.createElement('button');
+ fix.textContent='='+sign+' を '+sign+'= に直す';
+ fix.onclick=()=>{
+  if(editor.getValue()!==sql)return;
+  editor.replaceRange(sign+'=',editor.posFromIndex(start),editor.posFromIndex(start+2));
+  editor.setCursor(editor.posFromIndex(start+2));
+  editor.focus();
+ };
+ $('status').textContent=(sign==='>'?'以上':'以下')+'は「'+sign+'=」と書きます。';
+ $('status').append(fix);
+}
 function reviewChange(result){
  const box=$('review'),body=$('reviewBody');
  body.replaceChildren();

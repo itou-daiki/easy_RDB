@@ -49,6 +49,7 @@ function message(s,error=false){
  $('status').textContent=s;$('status').classList.toggle('error',error);
  $('queryResult').replaceChildren();
  $('comparison').hidden=true;
+ $('comparison').replaceChildren();
  $('reason').hidden=true;
  $('resultCounts').hidden=true;
  $('resultCounts').open=false;
@@ -309,31 +310,56 @@ function offerCounts(result,trace){
  update();
  $('resultCounts').hidden=false;
 }
-function showPrevious(previous){
+function showPrevious(previous,label='前回'){
  const box=$('previous');
  box.hidden=!previous;box.open=false;
  const table=box.querySelector('div');
  table.replaceChildren();
  box.querySelector('pre').textContent=previous?.sql||'';
- box.querySelector('summary').textContent=previous?'前回のSQLと結果（'+previous.result.values.length+'行）':'';
+ box.querySelector('summary').textContent=previous?label+'のSQLと結果（'+previous.result.values.length+'行）':'';
  box.ontoggle=()=>{
-  if(previous&&box.open&&!table.childElementCount)showRows(previous.result,table);
+  if(previous&&box.open&&!table.childElementCount)showRows(previous.result,table,true);
  };
 }
-function compare(previous,result){
+function compare(previous,result,baseLabel){
  const changes=rowChanges(previous.result,result);
  if(!changes)return '';
- const lines=['前回 '+previous.result.values.length+'行 → 今回 '+result.values.length+'行'];
- for(const [label,rows] of [['加わった行',changes.added],['外れた行',changes.removed]]){
+ const box=$('comparison');
+ const lines=[baseLabel+' '+previous.result.values.length+'行 → 今回 '+result.values.length+'行'];
+ box.hidden=false;
+ box.textContent=lines[0];
+ for(const [label,rows,added] of [['加わった行',changes.added,true],['外れた行',changes.removed,false]]){
   if(!rows.length)continue;
+  const table=added?result:previous.result;
+  const number=rows.length===1&&uniqueRowNumber(table.values,rows[0]);
   const first=rows.slice(0,3).map(row=>row.map((v,i)=>{
    const value=typeof v==='string'?JSON.stringify(v):v===null?'NULL':String(v);
    return result.columns[i]+' '+value;
   }).join(' ／ '));
-  lines.push(label+'（'+rows.length+'行） '+first.join('、')+(rows.length>3?' ほか':''));
+  const title=label+'（'+rows.length+'行）';
+  const detail=first.join('、')+(rows.length>3?' ほか':'');
+  const position=number?(added?'今回':baseLabel)+'の'+number+'行目':'';
+  const line=document.createElement('div');
+  line.append(title);
+  if(number){
+   const jump=document.createElement('button');
+   jump.textContent=position;
+   if(added){
+    markDifference($('queryResult'),number);
+    jump.onclick=()=>visitResult(number);
+   }else jump.onclick=()=>visitPrevious(table,number);
+   line.append(jump);
+  }
+  const values=document.createElement('span');
+  values.textContent=detail;
+  line.append(' ',values);
+  box.append(line);
+  lines.push([title,position,detail].filter(Boolean).join(' '));
  }
- if(lines.length===1)lines.push('行の内容と個数は同じです。');
- $('comparison').textContent=lines.join('\n');$('comparison').hidden=false;
+ if(lines.length===1){
+  lines.push('行の内容と個数は同じです。');
+  box.textContent=lines.join('\n');
+ }
  return lines.join('\n');
 }
 function recordText({sql,status,result}){
@@ -348,13 +374,13 @@ function download(body,type,name){
  a.download=name;a.click();
  setTimeout(()=>URL.revokeObjectURL(a.href),3000);
 }
-function offerDownload(current,previous,comparison){
+function offerDownload(current,previous,comparison,baseLabel){
  const change=!!current.result.diff?.detail;
  $('saveResult').textContent=change?'SQLと変更記録を保存':comparison?'2回分のSQLと結果を保存':'SQLと結果を保存';
  $('saveResult').hidden=false;
  $('saveResult').onclick=()=>{
   const body=[active.csv?'CSV　'+active.csv:active===small?'4人から始める表':'通常の表','実行したSQL',recordText(current)];
-  if(comparison)body.push('','前回のSQLと結果',recordText(previous),'',comparison);
+  if(comparison)body.push('',baseLabel+'のSQLと結果',recordText(previous),'',comparison);
   if(!change)body.push('','条件を変えたとき、どの行が増えたり減ったりしましたか？');
   download(body.join('\n'),'text/plain',change?'変更記録.txt':'SQL実習.txt');
  };
@@ -405,7 +431,11 @@ function execute(){
   running.onmessage=async({data:{error,result,trace,state}})=>{
    if(rev!==revision)return;
    stop();
-   if(error){message(errorHint(error),true);return revealResult()}
+   if(error){
+    message(errorHint(error),true);
+    offerOperatorFix(error);
+    return revealResult();
+   }
    trace??=directTrace(plan,result);
    const {kind,changed,columns,values}=result;
    if(state){
@@ -438,10 +468,16 @@ function execute(){
     const counted=values.length===1&&tokens(sql).some((part,i)=>i%2===0&&/\bCOUNT\s*\(/i.test(part));
     if(select&&!counted)offerCounts(result,trace);
     const current={sql,result,status};
-    const previous=active.previous;
-    const comparison=select&&previous?compare(previous,result):'';
-    offerDownload(current,previous,comparison);
-    if(select)active.previous=current;
+    const previous=select?comparisonBase(active,current):null;
+    const repeated=select&&previous!==active.previous;
+    const baseLabel=repeated?'比較元':'前回';
+    if(repeated)showPrevious(previous,baseLabel);
+    const comparison=select&&previous?compare(previous,result,baseLabel):'';
+    offerDownload(current,previous,comparison,baseLabel);
+    if(select){
+     active.baseline=previous;
+     active.previous=current;
+    }
     $('prediction').value='';
    }
    savedHistory=[{query:sql,timestamp:new Date().toLocaleString('ja-JP')},...savedHistory.filter(x=>x.query!==sql)].slice(0,30);
@@ -456,7 +492,10 @@ function revealResult(){
  // Keep the editor in reach when a long query pushes the result below the fold.
  const top=$('status').getBoundingClientRect().top;
  const limit=Math.max(100,innerHeight-265);
- if(top>limit)window.scrollBy(0,top-limit);
+ const added=$('queryResult').querySelector('.difference');
+ const offset=added?Math.min(top-88,added.getBoundingClientRect().bottom+16-innerHeight):0;
+ const scroll=Math.max(top-limit,offset);
+ if(scroll>0)window.scrollBy(0,scroll);
 }
 $('run').onclick=execute;
 $('clear').onclick=()=>write('');
@@ -472,6 +511,7 @@ function useTables(state){
  stop();revision++;
  active.state=state;
  active.previous=null;
+ active.baseline=null;
  $('prediction').value='';
  cards();showHistoryButtons();
 }

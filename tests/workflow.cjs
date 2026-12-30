@@ -81,6 +81,8 @@ for(const type of [chromium,webkit]){
   };
   const load=async(name,csv)=>{
    await file(name,csv);
+   // The file preview is asynchronous. Press Enter only after its button is visible.
+   await at('loadCSV').waitFor({state:'visible'});
    await at('loadCSV').press('Enter');
    await at('csvDialog').waitFor({state:'hidden'});
   };

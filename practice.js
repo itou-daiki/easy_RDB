@@ -131,18 +131,38 @@ function traceLesson(db,sql,result){
  return {links,note,belowMinimum};
 }
 
+// Use the same value semantics for repeated runs, duplicate counts and row numbers.
+function rowKey(row){
+ return JSON.stringify(row,(_,v)=>typeof v==='number'&&!Number.isFinite(v)?{number:String(v)}:v);
+}
+function comparisonBase({previous,baseline},current){
+ if(previous?.sql!==current.sql)return previous;
+ const a=previous.result,b=current.result;
+ const unchanged=a.values.length===b.values.length&&rowKey(a.columns)===rowKey(b.columns)&&
+  a.values.every((row,i)=>rowKey(row)===rowKey(b.values[i]));
+ return unchanged?baseline:previous;
+}
+function uniqueRowNumber(rows,row){
+ const key=rowKey(row);
+ let number=null;
+ for(const [i,item] of rows.entries()){
+  if(rowKey(item)!==key)continue;
+  if(number!==null)return null;
+  number=i+1;
+ }
+ return number;
+}
 // Match each occurrence once. A repeated order must not disappear into a Set.
 function rowChanges(before,after){
  if(JSON.stringify(before.columns)!==JSON.stringify(after.columns))return null;
- const key=row=>JSON.stringify(row,(_,v)=>typeof v==='number'&&!Number.isFinite(v)?{number:String(v)}:v);
  function difference(a,b){
   const left=new Map();
   for(const row of b){
-   const k=key(row);
+   const k=rowKey(row);
    left.set(k,(left.get(k)||0)+1);
   }
   return a.filter(row=>{
-   const k=key(row), n=left.get(k);
+   const k=rowKey(row), n=left.get(k);
    if(!n)return true;
    left.set(k,n-1);
    return false;
@@ -164,4 +184,4 @@ function countColumn(rows,index){
  }
  return {total:rows.length,present,distinct:seen.size};
 }
-if(typeof module!=='undefined')module.exports={smallSample,lessons,traceLesson,rowChanges,countColumn};
+if(typeof module!=='undefined')module.exports={smallSample,lessons,traceLesson,rowChanges,countColumn,comparisonBase,uniqueRowNumber};
