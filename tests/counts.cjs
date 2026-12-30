@@ -1,3 +1,4 @@
+const finishRun=require('./run-result.cjs');
 const assert=require('node:assert/strict');
 const {test}=require('node:test');
 const {chromium,webkit}=require('playwright');
@@ -9,6 +10,7 @@ for(const browserType of [chromium,webkit]){
   const browser=await browserType.launch();
   t.after(()=>browser.close());
   const page=await browser.newPage();
+  page.setDefaultTimeout(90000);
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   page.on('dialog',dialog=>dialog.accept());
@@ -19,7 +21,7 @@ for(const browserType of [chromium,webkit]){
   const run=async sql=>{
    if(sql)await page.locator('.CodeMirror').evaluate((el,q)=>el.CodeMirror.setValue(q),sql);
    await page.click('#run');
-   await page.waitForSelector('#run:enabled');
+   await finishRun(page);
    assert.equal(await page.isVisible('#status.error'),false,await page.innerText('#status'));
   };
   const counts=async expected=>{

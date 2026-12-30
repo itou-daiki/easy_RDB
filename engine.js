@@ -69,10 +69,9 @@ function snapshot(db,tables){
  }));
 }
 function describeChanges(before,after,result={}){
- const summary=[],detail=[];
- const shorten=s=>s.length>90?s.slice(0,89)+'…':s;
+ const summary=[],detail=[],groups=[];
  for(const [name,{columns,literals:rows}] of Object.entries(before)){
-  const next=after[name].literals,examples=[],key=name==='data'?'rowid':'id';
+  const next=after[name].literals,examples=[],preview=[],key=name==='data'?'rowid':'id';
   const gone=[...rows.keys()].filter(id=>!next.has(id));
   const added=[...next.keys()].filter(id=>!rows.has(id));
   // Only pair two different keys when a single UPDATE proves the correspondence.
@@ -84,10 +83,14 @@ function describeChanges(before,after,result={}){
    const changed=columns.map((_,i)=>i).filter(i=>!a||!b||a[i]!==b[i]);
    if(!changed.length&&id===newId)continue;
    if(++count>2)continue;
-   const fields=changed.filter(i=>name==='data'||columns[i]!=='id').map(i=>
-    columns[i]+' '+(a&&b?a[i]+' → '+b[i]:(a||b)[i]));
+   const fields=changed.filter(i=>name==='data'||columns[i]!=='id').map(i=>({
+    key:columns[i],before:a?.[i],after:b?.[i]
+   }));
    const type=!a?'追加':!b?'削除':'変更';
-   examples.push(shorten(type+' '+key+'='+id+(id===newId?'':' → '+newId)+'　'+fields.join('、')));
+   const label=type+' '+key+'='+id+(id===newId?'':' → '+newId);
+   preview.push({label,fields});
+   const values=fields.map(f=>f.key+' '+(a&&b?f.before+' → '+f.after:f.before??f.after));
+   examples.push(label+'　'+values.join('、'));
   }
   if(count){
    let title=name+' '+count+'行';
@@ -95,10 +98,11 @@ function describeChanges(before,after,result={}){
     title=name+'（'+key+'の消失 '+gone.length+'件、追加 '+added.length+'件、同じ'+key+'の変更 '+(count-gone.length-added.length)+'件）';
    }
    summary.push(title);
+   groups.push({title,rows:preview,more:count-preview.length});
    detail.push(title,...examples);
    if(count>examples.length)detail.push('ほか'+(count-examples.length)+'行');
   }
  }
- return {summary:summary.join('、'),detail:detail.join('\n')};
+ return {summary:summary.join('、'),detail:detail.join('\n'),groups};
 }
 if(typeof module!=='undefined') module.exports={start,startCSV,query,snapshot,describeChanges};

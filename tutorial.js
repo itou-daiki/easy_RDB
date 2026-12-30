@@ -36,7 +36,8 @@ for(const pre of document.querySelectorAll('pre')){
  const bar=document.createElement('div');bar.className='tools';bar.append(copy);
  const lines=pre.textContent.split(/;\s*(?:\n|$)/).map(s=>s.trim()).filter(s=>s&&!/table_name|\.\.\.|column1/.test(s)&&/^\s*(?:SELECT|INSERT|UPDATE|DELETE)\b/im.test(s));
  lines.forEach((s,i)=>{
-  const a=document.createElement('a');a.href='index.html?sql='+encodeURIComponent(s+';');a.textContent=lines.length>1?`${i+1}文目を試す`:'実習で試す';
+  const a=document.createElement('a');a.href='index.html?sql='+encodeURIComponent(s+';')+'&lesson';a.textContent=lines.length>1?`${i+1}文目を試す ↗`:'実習で試す ↗';
+  a.target='_blank';a.rel='noopener';
   bar.append(a);
  });
  pre.after(bar);

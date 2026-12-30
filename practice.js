@@ -32,11 +32,11 @@ const groupSQL='SELECT department, COUNT(*) AS 人数\nFROM users\n';
 const groupEnd='GROUP BY department\nHAVING COUNT(*) >= 2\nORDER BY department;';
 lessons.groups={sql:groupSQL+groupEnd,prompt:'社員が2人以上の部署は、いくつありますか？',next:'filtered',action:'先に25歳以上に絞る'};
 lessons.filtered={sql:groupSQL+'WHERE age >= 25\n'+groupEnd,prompt:'25歳以上の社員が2人以上いる部署は、いくつありますか？',next:'groups',action:'年齢の条件を外す'};
-const orderSQL='SELECT u.id AS 社員ID, u.name, o.id AS 注文ID, o.product_name';
+const orderSQL='SELECT u.id AS 社員ID,\n  u.name AS 氏名, o.id AS 注文ID,\n  o.product_name';
 const orderEnd='\nFROM users AS u\nJOIN orders AS o ON u.id = o.user_id\nORDER BY o.id;';
 lessons.join={
  sql:orderSQL+' AS 商品'+orderEnd,
- prompt:'結合すると何行になりますか？　結果に出る社員は何人ですか？'
+ prompt:'結合すると何行になりますか？　社員は何人ですか？'
 };
 lessons.allGroups={sql:groupSQL+'GROUP BY department\nORDER BY 人数 DESC;',prompt:'1行は社員1人ですか、それとも1つの部署ですか？'};
 lessons.allOrders={

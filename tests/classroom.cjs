@@ -1,3 +1,4 @@
+const finishRun=require('./run-result.cjs');
 const assert=require('node:assert/strict');
 const {test}=require('node:test');
 const {readFile}=require('node:fs/promises');
@@ -21,7 +22,7 @@ for(const engine of engines)test(engine.name()+' 元表・予想・条件の比�
  const run=async(sql,fail=false)=>{
   if(sql)await set(sql);
   await click('run');
-  await page.waitForSelector('#run:enabled');
+  await finishRun(page,accept);
   assert.equal(await page.isVisible('#status.error'),fail,await content('status'));
  };
  const rows=()=>page.locator('#queryResult tbody tr').count();
@@ -60,7 +61,7 @@ for(const engine of engines)test(engine.name()+' 元表・予想・条件の比�
   await run('SELECT id, name, age FROM users WHERE age >= 25;');
   assert.match(await content('comparison'),/17行.*18行/);
   assert.match(await content('comparison'),/松本雅彦.*25/);
-  await page.locator('#source summary').click();
+  assert.ok(await page.isVisible('#sourceRows'));
   const boundary=page.locator('#sourceRows tbody tr').filter({hasText:'松本雅彦'});
   assert.equal(await boundary.locator('td').first().innerText(),'11');
   assert.equal(await boundary.locator('td').last().innerText(),'10');
@@ -116,7 +117,7 @@ for(const engine of engines)test(engine.name()+' 元表・予想・条件の比�
   assert.equal(await page.isVisible('#redoChange'),false);
   await example('部署ごとに集計');await click('variant');
   await page.keyboard.press('Control+Enter');
-  await page.waitForSelector('#run:enabled');
+  await finishRun(page,accept);
   assert.equal(await rows(),1);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth),0);
   await click('switchTables');

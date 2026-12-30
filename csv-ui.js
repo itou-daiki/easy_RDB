@@ -8,7 +8,8 @@ function csvCard(){
   span.textContent=key+'（'+columnType(table,key)+'）';
   list.append(span);
  }
- el.append(list);
+ el.setAttribute('aria-pressed','true');
+ $('schemaList').append(list);
 }
 function csvExamples(){
  const table=active.state.source.data;
@@ -27,21 +28,49 @@ function csvExamples(){
 }
 let visibleTable,sourceBox;
 function csvSource(host){
- $('source').querySelector('summary').textContent='CSVの元表を見る';
+ $('source').querySelector('summary').textContent='列名を押して条件に使う列を選択';
  if(!$('source').open){
   visibleTable=sourceBox=null;
   host.replaceChildren();
   return;
  }
  // Edits to SQL don't change this table. Keep its scroll position while typing.
- if(visibleTable===active.state.source.data&&sourceBox.parentNode===host)return;
+ if(visibleTable===active.state.source.data&&sourceBox.parentNode===host){
+  return csvLinks();
+ }
  const {columns,values,ids}=active.state.source.data;
  const title=document.createElement('p'),box=document.createElement('div');
  title.textContent='data（'+values.length+'行'+(values.length>30?'のうち先頭30行':'')+'）';
  box.className='scroll';box.tabIndex=0;box.setAttribute('aria-label','CSVの元表');
- showRows({columns:['rowid',...columns],values:values.slice(0,30).map((row,i)=>[ids[i],...row])},box);
+ const table=showRows({columns:['rowid',...columns],values:values.slice(0,30).map((row,i)=>[ids[i],...row])},box);
+ columns.forEach((key,i)=>{
+  const button=document.createElement('button');
+  button.textContent=key;button.dataset.field=key;
+  button.setAttribute('aria-pressed',key===$('field').value);
+  button.onclick=()=>{
+   $('field').value=key;
+   filterOptions();
+   filterChanged();
+   $('operator').focus();
+  };
+  table.tHead.rows[0].cells[i+1].replaceChildren(button);
+ });
  host.replaceChildren(title,box);
  visibleTable=active.state.source.data;sourceBox=box;
+ csvLinks();
+}
+function csvLinks(){
+ const links=lastTrace?.links;
+ for(const row of sourceBox.querySelectorAll('tbody tr')){
+  const id=visibleTable.ids[row.sectionRowIndex],cell=row.cells[0];
+  row.classList.remove('linked','matched');
+  row.onclick=null;
+  cell.textContent=id;
+  if(!links?.[id])continue;
+  row.dataset.name='rowid '+id;
+  row.dataset.table='data';
+  rowButton(cell,links[id],'rowid '+id+' の結果を確認');
+ }
 }
 function filterOptions(){
  const op=$('operator').value,field=$('field'),input=$('criterion');
@@ -52,10 +81,16 @@ function filterOptions(){
  input.setCustomValidity('');
  input.placeholder=type==='混在'?'0 または "0"':type==='数値'?'数値':'文字';
  active.operator=op;active.field=field.selectedIndex;active.criterion=input.value;
+ for(const el of $('sourceRows').querySelectorAll('[data-field]'))el.setAttribute('aria-pressed',el.dataset.field===field.value);
 }
-$('operator').onchange=$('field').onchange=filterOptions;
-$('includeRow').onchange=()=>{active.includeRow=$('includeRow').checked};
-$('criterion').oninput=()=>{$('criterion').setCustomValidity('');active.criterion=$('criterion').value};
+function filterChanged(){
+ revision++;stop();active.pendingFilter=true;
+ $('makeSQL').classList.add('pending');
+ message('CSVの条件が未反映です。「SQLにする」で反映してください。');
+}
+$('operator').onchange=$('field').onchange=()=>{filterOptions();filterChanged()};
+$('includeRow').onchange=()=>{active.includeRow=$('includeRow').checked;filterChanged()};
+$('criterion').oninput=()=>{$('criterion').setCustomValidity('');active.criterion=$('criterion').value;filterChanged()};
 $('filter').onsubmit=e=>{
  e.preventDefault();
  const table=active.state.source.data,key=$('field').value,op=$('operator').value,input=$('criterion');
@@ -63,7 +98,11 @@ $('filter').onsubmit=e=>{
   input.setCustomValidity('この列は数値です。半角の数字で入力してください。');
   return input.reportValidity();
  }
- write(buildSelect(table,key,op,input.value,active.includeRow));
+ active.pendingFilter=false;
+ $('makeSQL').classList.remove('pending');
+ active.generated=buildSelect(table,key,op,input.value,active.includeRow);
+ write(active.generated);
+ message('条件を反映しました。「実行」で結果を確認できます。');
 };
 
 // A pending file never replaces the current book until the worker has built it.
@@ -165,7 +204,7 @@ $('loadCSV').onclick=()=>{
    cancelImport();
    const ids=table.values.map((_,i)=>i+1);
    const state={db,source:{data:{...table,ids}},counts:{data:ids.length}};
-   csvBook={csv:name,state,initial:state,undo:[],redo:[],previous:null,history:[],open:!mobile.matches,
+   csvBook={csv:name,state,initial:state,undo:[],redo:[],previous:null,history:[],open:true,
     doc:new CodeMirror.Doc('SELECT * FROM data;','text/x-sql')};
    dialog.close();
    switchBook(csvBook);

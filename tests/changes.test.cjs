@@ -54,3 +54,13 @@ test('整数から実数だけへの変更と同じバイナリを見分ける',
  assert.match(preview.detail,/値 1 → 1.0/);
  assert.doesNotMatch(preview.detail,/注記/);
 });
+
+test('長い列や値の変更でも、保存する記録に変更後の値が残る',async t=>{
+ const db=require('../engine.js').startCSV(await ready,{columns:['記録'],values:[['あ'.repeat(100)]]});
+ t.after(()=>db.close());
+ const before=snapshot(db,['data']);
+ const change=query(db,"UPDATE data SET 記録='改訂版'");
+ const diff=describeChanges(before,snapshot(db,['data']),change);
+ assert.match(diff.detail,/→ '改訂版'/);
+ assert.equal(diff.groups[0].rows[0].fields[0].after,"'改訂版'");
+});

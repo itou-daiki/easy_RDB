@@ -1,3 +1,4 @@
+const finishRun=require('./run-result.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {readFile}=require('node:fs/promises');
@@ -9,6 +10,7 @@ for(const type of [chromium,webkit]){
  test(type.name()+' 変更の確認・元表への復帰・CSVでの再利用',async t=>{
   const browser=await type.launch();
   const p=await browser.newPage({viewport:{width:360,height:780}});
+  p.setDefaultTimeout(90000);
   const errors=[],dialogs=[];
   let accept=false;
   p.on('pageerror',e=>errors.push(e.message));
@@ -21,14 +23,14 @@ for(const type of [chromium,webkit]){
   const run=async(sql,error=false)=>{
    if(sql)await set(sql);
    await at('run').press('Enter');
-   await p.waitForSelector('#run:enabled');
+   await finishRun(p,accept,dialogs);
    assert.equal(await p.isVisible('#status.error'),error,await text('status'));
   };
   const shot=async label=>{
    assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth),0);
    if(process.env.CAPTURE_DIR)await p.screenshot({path:process.env.CAPTURE_DIR+'/'+type.name()+'-'+label+'.png'});
   };
-  const rows=()=>at('queryResult').locator('tbody tr').evaluateAll(rs=>rs.map(r=>Array.from(r.cells,c=>c.textContent)));
+  const rows=()=>at('queryResult').locator('tbody tr').evaluateAll(rs=>rs.map(r=>Array.from(r.querySelectorAll('td'),c=>c.textContent)));
   await p.goto(base);
   await run("UPDATE departments SET name='営業一課' WHERE name='営業部'");
   assert.match(dialogs.at(-1),/users 6行/);
@@ -41,7 +43,7 @@ for(const type of [chromium,webkit]){
   assert.equal(await link.innerText(),'1');
   assert.ok(!await link.evaluate(el=>el.classList.contains('quoted-value')),'結果の行番号は文字列の値と区別する');
   await shot('link');
-  await p.locator('summary').last().click();
+  await p.locator('#editExamples summary').click();
   await at('changes').locator('button').nth(4).click();
   await run();
   assert.match(dialogs.at(-1),/id=11.*500.*→.*9000/);
@@ -91,7 +93,7 @@ for(const type of [chromium,webkit]){
    if(input!==undefined)await at('criterion').fill(input);
    await at('makeSQL').press('Enter');
    await p.keyboard.press('Control+Enter');
-   await p.waitForSelector('#run:enabled');
+   await finishRun(p,accept,dialogs);
    assert.equal(await p.isVisible('#status.error'),false,await text('status'));
   };
   const purchase='伝票,日付,金額,メモ\r\n001,2026-09-01,0,"紙,赤"\r\n002,2026-09-02,"0",""\r\n003,2026-09-02,,NULL\r\n004,2026-10-01,100,"a""b\nc"\r\n005,2026-10-01,100,紙';

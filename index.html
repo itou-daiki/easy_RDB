@@ -3,22 +3,20 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>easyRDB｜SQL実習</title>
 <link rel="stylesheet" href="vendor/codemirror.css"><link rel="stylesheet" href="vendor/show-hint.css">
+<link rel="stylesheet" href="dit-foundation.css">
 <link rel="stylesheet" href="style.css">
 </head><body>
-<header class="mast"><h1>easyRDB</h1><span>SQL実習</span><a href="tutorial.html?practice" target="_blank" rel="noopener">SQLの書き方 ↗</a><a class="mark" href="https://dit-lab.jp/"><img src="dit-lab.png" alt="Dit-Lab"></a></header>
+<header class="mast"><svg class="brand" aria-hidden="true" viewBox="0 0 44 42" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><rect x="2" y="3" width="25" height="23" rx="2"/><path d="M2 10h25M2 18h13M10 10v16"/><rect x="17" y="16" width="25" height="23" rx="2" fill="white"/><path d="M17 23h25M17 31h25M25 23v16"/><path stroke-width="4" d="M4 6.5h21M19 19.5h21"/></svg><h1>easyRDB</h1><span>SQL実習</span><button id="backLesson" hidden>解説に戻る</button><a class="manual" href="tutorial.html?practice" target="_blank" rel="noopener"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M9 4Q6 2 1 3v12q5-1 8 1 3-2 8-1V3Q12 2 9 4v12"/></svg>SQLの書き方</a><a class="mark" href="https://dit-lab.jp/"><img src="dit-lab.png" alt="Dit-Lab"></a></header>
 <main class="layout">
+<section id="sourcePanel" aria-label="元表と列の選択">
+<div class="result-heading"><h2><span class="step">1</span>元表</h2><div class="actions"><button id="switchTables">4人の表で試す</button><button id="resumeCSV" hidden>CSVに戻る</button><button id="openCSV">CSVを開く</button></div></div>
+<div id="entities" aria-label="全行を表示する表を選ぶ"></div>
+<details id="source" open><summary>社員表</summary><div id="sourceRows"></div></details>
+</section>
 <article>
-<div class="result-heading"><h2><label for="sqlEditor">SQLを入力する</label></h2>
-<div class="actions"><button id="switchTables">4人の表で試す</button><button id="resumeCSV" hidden>CSVに戻る</button><button id="openCSV">CSVを開く</button></div></div>
-<dialog id="csvDialog" aria-labelledby="csvTitle">
-<h2 id="csvTitle">CSVの列を確認する</h2>
-<p>架空のデータを使いましょう。UTF-8、1行目は列名、最大1,000行・24列・1 MiB。ファイルは送信されません。</p>
-<input type="file" id="csvFile" accept=".csv,text/csv" aria-label="CSVファイル">
-<div id="csvPreview"></div>
-<p id="csvError" hidden role="alert" class="error"></p>
-<div class="actions"><button id="loadCSV" class="primary" hidden>この表で試す</button><button id="cancelCSV">キャンセル</button></div>
-</dialog>
-<p id="intro">まず「実行」で社員の表を見てから、「条件で絞る」で25歳より上と25歳以上を比べましょう。</p>
+<div class="result-heading"><h2><span class="step">2</span><label for="sqlEditor">SQLを組み立てる</label></h2>
+<div class="actions compact"><button id="format">整形</button><button id="clear">入力を消す</button><button id="recover" hidden>前の入力に戻す</button></div></div>
+<p id="intro" hidden></p>
 <div id="examples" class="tools" aria-label="SQLの例"></div>
 <label id="rowOption" hidden><input type="checkbox" id="includeRow">元の行番号も表示</label>
 <form id="filter" hidden>
@@ -32,43 +30,58 @@
 <input id="criterion" aria-label="比較する値" required placeholder="値">
 <button id="makeSQL">SQLにする</button>
 </form>
-<div id="mobileSource"></div>
 <div id="guide" hidden><span id="prompt"></span><button id="variant" hidden></button></div>
-<textarea id="sqlEditor" rows="5" spellcheck="false">SELECT * FROM users;</textarea>
-<div class="tools">
+<textarea id="sqlEditor" rows="5" spellcheck="false">SELECT id, name, age
+FROM users
+WHERE age &gt; 25;</textarea>
+<div class="runbar">
+<button id="run" class="primary dit-action"><svg aria-hidden="true" width="15" height="16" viewBox="0 0 15 16" fill="currentColor"><path d="M2 1L14 8 2 15Z"/></svg>実行</button>
 <label id="guess">予想 <input id="prediction" type="number" min="0" max="1000" inputmode="numeric" placeholder="任意" aria-label="予想する結果の行数（任意）"> 行</label>
-<button id="run" class="primary">実行</button>
-<button id="why">文の読み方</button><button id="format">整形</button><button id="clear">入力を消す</button><button id="recover" hidden>前の入力に戻す</button>
-<span class="hint">Ctrl / ⌘ ＋ Enter で実行</span></div>
+<span class="hint">Ctrl / ⌘ ＋ Enter</span><button id="why" class="link" aria-expanded="false" aria-controls="explanation">文の読み方</button></div>
 <section id="explanation" hidden></section>
 <section id="resultArea">
-<div class="result-heading"><h2>実行結果</h2><div class="actions"><button id="saveResult" hidden>SQLと結果を保存</button><button id="saveCSV" hidden>今回をCSV保存</button></div></div>
+<div class="result-heading"><h2><span class="step">3</span>実行結果</h2>
+<p role="status" id="status">元表で行数を予想してから「実行」を押しましょう。</p>
+<div class="actions"><button id="saveResult" hidden>SQLと結果を保存</button><button id="saveCSV" hidden>CSV保存</button></div></div>
 <p id="csvWarning" role="alert" hidden class="error"></p>
-<p role="status" id="status">まだ実行していません。</p>
 <p id="reason" hidden></p>
+<div id="comparison" hidden></div>
+<p id="path" role="status" hidden></p>
+<div id="changeNotice" hidden><span id="lastChange"></span><button id="undoChange">この変更を取り消す</button><button id="redoChange" hidden>やり直す</button></div>
+<div class="scroll" id="queryResult" tabindex="0" aria-label="結果の表"></div>
 <details id="resultCounts" hidden>
 <summary>結果の列を数える（COUNT）</summary>
 <label>表示中の結果から選ぶ列 <select id="countColumn"></select></label>
 <div id="countValues" role="status"></div>
 </details>
-<div id="comparison" hidden></div>
 <details id="previous" hidden><summary></summary><pre></pre><div class="scroll" tabindex="0" aria-label="前回の結果"></div></details>
-<div id="changeNotice" hidden><span id="lastChange"></span><button id="undoChange">この変更を取り消す</button><button id="redoChange" hidden>やり直す</button></div>
-<div class="scroll" id="queryResult" tabindex="0" aria-label="結果の表"></div></section>
+</section>
+<section id="history"><h2>実行履歴</h2><p id="saveNote"></p><div id="historyList"></div><button id="clearHistory">履歴を消す</button></section>
 </article>
-<aside><div id="desktopSource"><details id="source"><summary>元表を見る</summary><div id="sourceRows"></div></details></div>
-<section><h2 id="dataTitle">練習用の表</h2>
-<p>表の名前を押すと、全行を表示するSQLが入ります。変更はこのページを開いている間だけ残ります。</p>
-<div id="entities"></div>
+<aside><h2 id="dataTitle">表のしくみ</h2>
+<div id="schemaList"></div>
 <details id="relations" open><summary>表のつながり</summary>
 <div class="relation"><b>departments</b> <code>name</code><div>１つの部署に複数の社員</div><b>users</b> <code>department</code> ／ <code>id</code><div>１人の社員に複数の注文</div><b>orders</b> <code>user_id</code></div></details>
 <details id="editExamples"><summary>行の追加・変更・削除</summary><p>まず対象の行を SELECT で確かめます。実行後に変更前後の値を確認できます。</p><div id="changes"></div></details>
-<button id="reset">３つの表を初期状態に戻す</button></section>
-<section><h2>実行履歴</h2><p id="saveNote"></p><div id="historyList"></div><button id="clearHistory">履歴を消す</button></section>
+<button id="reset">３つの表を初期状態に戻す</button>
+<p class="note">表の変更はこのタブを閉じると消えます。</p>
 </aside></main>
+<dialog id="review" aria-labelledby="reviewTitle">
+<h2 id="reviewTitle">変更の確認</h2>
+<div id="reviewBody"></div>
+<form method="dialog" class="actions"><button value="cancel" autofocus>キャンセル</button><button class="primary dit-action" id="applyEdit" value="apply">変更を反映</button></form>
+</dialog>
+<dialog id="csvDialog" aria-labelledby="csvTitle">
+<h2 id="csvTitle">CSVの列を確認する</h2>
+<p>架空のデータを使いましょう。UTF-8、1行目は列名、最大1,000行・24列・1 MiB。ファイルは送信されません。</p>
+<input type="file" id="csvFile" accept=".csv,text/csv" aria-label="CSVファイル">
+<div id="csvPreview"></div>
+<p id="csvError" hidden role="alert" class="error"></p>
+<div class="actions"><button id="loadCSV" class="primary dit-action" hidden>この表で試す</button><button id="cancelCSV">キャンセル</button></div>
+</dialog>
 <footer>SQLiteで１文ずつ実行します。表はすべて架空です。入力したSQLは外部に送信されません。<br>Created by Dit-Lab,(Daiki ITO)</footer>
 <script src="vendor/codemirror.js"></script><script src="vendor/sql.js"></script>
 <script src="vendor/show-hint.js"></script><script src="vendor/sql-hint.js"></script>
 <script src="vendor/closebrackets.js"></script><script src="vendor/matchbrackets.js"></script>
 <script src="sample.js"></script><script src="practice.js"></script><script src="csv.js"></script>
-<script src="script.js"></script><script src="csv-ui.js"></script></body></html>
+<script src="workbench.js"></script><script src="script.js"></script><script src="csv-ui.js"></script></body></html>
