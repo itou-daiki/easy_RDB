@@ -45,6 +45,8 @@ footer{font-size:14px;padding-bottom:24px}
 #sourceRows .scroll{max-height:340px}
 #sourceRows th,#sourceRows td{padding:7px 9px;font-size:15px}
 #sourceRows thead th:has(button){padding:0}
+#sourceRows thead th:first-child{white-space:nowrap}
+#sourceRows thead button,#queryResult thead th{text-wrap:balance}
 #sourceRows thead button{min-height:38px;background:transparent;border:none;border-radius:0;white-space:normal;overflow-wrap:anywhere;color:var(--muted);width:100%;padding:5px 8px;text-align:inherit}
 #sourceRows thead button[aria-pressed=true]{color:var(--dit-deep);box-shadow:inset 0 -2px var(--blue);background:var(--dit-selected)}
 #sourceRows thead button:hover{background:#d4e8ff}
